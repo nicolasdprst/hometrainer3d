@@ -8,6 +8,7 @@ import { Cyclist } from './cyclist.js'
 import { finishMaterial } from './finish.js'
 import { Landscape } from './landscape.js'
 import { Atmosphere, paintedTexture } from './sky.js'
+import { SpectatorPool } from './SpectatorPool.js'
 
 const views = [
   { label: 'Poursuite', height: 1.94, distance: 4.12, offset: -0.85, ahead: 6.4, aim: 0.53, fov: 55 },
@@ -75,6 +76,9 @@ export class RideRenderer {
     for (const [kind, mat] of Object.entries(this.landscape.materials)) finishMaterial(mat, kind, uniforms)
     this.player = new Cyclist()
     finishMaterial(this.player.mesh.material, 'cyclist', uniforms)
+    // Initialiser les spectateurs sur le circuit courant
+    this.spectators = new SpectatorPool(this.scene)
+    this.spectators.init(ride.route)
     this.followers = ride.bots.map(bot => {
       const kit = {
         jersey: bot.jersey,
@@ -157,6 +161,9 @@ export class RideRenderer {
       model.update(bot, dt)
     }
     this.frameCamera(dt)
+    // Mettre à jour les spectateurs (position + animation)
+    const camPos = this.camera.position
+    if (this.spectators) this.spectators.update(camPos, visibleDistance, time)
     this.atmosphere.update(this.camera, route.at(rider.distance + 9), time)
     this.gl.render(this.scene, this.camera)
   }
@@ -171,9 +178,10 @@ export class RideRenderer {
     this.followers = []
     this.shadow?.geometry.dispose()
     this.landscape?.dispose()
+    this.spectators?.dispose()
     this.atmosphere?.dispose()
     this.scene?.clear()
-    this.shadow = this.scene = this.aim = this.landscape = this.atmosphere = this.player = null
+    this.shadow = this.scene = this.aim = this.landscape = this.atmosphere = this.player = this.spectators = null
     this.gl.renderLists.dispose()
     this.gl.clear()
   }
