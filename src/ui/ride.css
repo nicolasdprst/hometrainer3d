@@ -1,0 +1,150 @@
+#world, #ride, #hud { position: absolute; inset: 0; height: 100%; width: 100%; }
+#world { display: block; touch-action: none; }
+#hud {
+  --margin: max(15px, min(2.4dvh, 1.9vw));
+  --left: max(var(--margin), env(safe-area-inset-left));
+  --right: max(var(--margin), env(safe-area-inset-right));
+  --bottom: max(var(--margin), env(safe-area-inset-bottom));
+  --top: max(var(--margin), env(safe-area-inset-top));
+  --hud-dark: #091422e8;
+  font-size: clamp(14px, min(1.33vw, 2.28dvh), 24px);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.ride-panel, .controls button, .race-message {
+  position: absolute;
+  background: var(--hud-dark);
+  border: var(--outline);
+  border-radius: 1em;
+  box-shadow: 0 4px 17px #091c311d;
+  line-height: 1;
+}
+.telemetry { left: var(--left); top: var(--top); min-width: 12em; padding: .84em 1.13em .96em; }
+.power-label {
+  display: flex;
+  align-items: center;
+  font-size: .79em;
+  font-weight: 760;
+  gap: .4em;
+  color: var(--volt);
+  text-transform: uppercase;
+  letter-spacing: .09em;
+}
+.power-label .icon, .icon-Heart, .icon-Pause, .icon-Play { fill: currentColor; }
+.power-label small { font-size: .8em; letter-spacing: 0; }
+.watts { color: var(--volt); padding-bottom: .62em; margin-bottom: .69em; border-bottom: 1px solid #bed8f038; }
+.watts strong { font: 700 5em/.94 var(--numbers); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.watts > span { font-size: 1.64em; margin-left: .25em; font-weight: 720; }
+.secondary { display: grid; gap: .59em; }
+.instrument { display: flex; align-items: center; gap: .5em; }
+.instrument .icon { width: 1.41em; height: 1.41em; color: #b9cee1; stroke-width: 2.2; }
+.instrument .icon-Heart { color: #ff7e88; }
+.instrument strong, .map-stats strong {
+  font: 700 2em/1 var(--numbers);
+  font-variant-numeric: tabular-nums;
+}
+.instrument span, .map-stats .percent { font-weight: 590; font-size: .9em; color: #d3dce6; }
+.secondary .instrument span { margin-left: auto; }
+.trip {
+  top: var(--top); left: 50%; transform: translateX(-50%);
+  padding: .75em .2em;
+  display: flex; white-space: nowrap;
+}
+.trip .instrument { padding: 0 1.03em; }
+.trip .instrument + .instrument { border-left: 1px solid #ffffff38; }
+.trip .icon { color: var(--volt); width: 1.18em; height: 1.18em; }
+.trip strong { font-size: 1.74em; }
+.navigation { width: 13.42em; top: var(--top); right: var(--right); overflow: hidden; }
+.map-title { font-weight: 690; text-align: center; font-size: 1em; margin: .87em .35em .34em; letter-spacing: -.02em; }
+.map-wrap {
+  background: radial-gradient(ellipse at center, #284057aa, transparent 70%);
+  display: grid;
+  place-items: center;
+}
+.mini-map { width: 8.86em; height: 8.86em; }
+.map-stats {
+  margin: .13em .82em 0; display: flex; align-items: center;
+  justify-content: space-between; color: #dfedfb;
+  font-size: .87em; font-weight: 550;
+}
+.map-stats strong { color: var(--white); display: inline-flex; align-items: center; }
+.map-stats .icon { color: var(--volt); width: .87em; height: .87em; margin-right: .26em; }
+.map-stats .percent { font: 650 .59em Inter,sans-serif; margin-left: .23em; }
+.navigation .profile { display: block; width: calc(100% - 1.46em); height: 2.95em; color: var(--volt); margin: .14em .73em .62em; overflow: visible; }
+.race-message {
+  top: calc(var(--top) + 4.25em);
+  transform: translateX(-50%); left: 50%;
+  max-width: 41vw;
+  font-weight: 600;
+  border-radius: 2em;
+  padding: .64em 1em;
+  line-height: 1.3;
+}
+.demo-control {
+  pointer-events: auto;
+  left: var(--left); bottom: var(--bottom);
+  padding: .78em .85em .6em;
+  width: min(34vw, 20.25em);
+}
+.demo-control label { display: flex; align-items: center; gap: .56em; font-size: .92em; font-weight: 650; }
+.demo-control label svg { color: var(--volt); }
+.demo-control output { color: var(--volt); margin-left: auto; font-size: 1.17em; }
+.demo-control > div { display: flex; gap: .62em; align-items: center; margin-top: .47em; }
+.demo-control button {
+  width: max(44px, 2.53em); height: max(44px, 2.53em); flex: none;
+  border-radius: .72em; background: #ffffff14;
+}
+.controls {
+  pointer-events: auto;
+  position: absolute; right: var(--right); bottom: var(--bottom);
+  display: flex; align-items: center; gap: .71em;
+}
+.controls button {
+  position: relative; border-radius: 50%;
+  width: max(53px, 3.65em); height: max(53px, 3.65em);
+}
+.controls button .icon { width: 1.63em; height: 1.63em; stroke-width: 2.15; }
+.controls [data-action=pause] {
+  background: var(--volt);
+  color: var(--ink); width: max(62px, 4.17em); height: max(62px, 4.17em);
+}
+.controls [data-action=pause] svg { width: 1.86em; height: 1.86em; }
+@media (hover:hover) {
+  .demo-control button:hover { background: #ffffff30; }
+  .controls button:hover { filter: brightness(1.28); }
+}
+@media (max-width: 950px) {
+  .trip .instrument { padding-inline: .62em; gap: .33em; }
+  .trip .instrument .icon { display: none; }
+  .navigation { width: 12.22em; }
+}
+@media (max-width: 770px), (max-height: 535px) {
+  #hud { --margin: 9px; font-size: 12px; }
+  .mini-map { width: 6.9em; height: 6.9em; }
+  .telemetry { padding: .68em .8em .73em; min-width: 11em; }
+  .watts strong { font-size: 4.3em; }
+  .secondary { gap: .36em; }
+  .demo-control { padding: .4em .6em; }
+  .demo-control > div { margin-top: 0; }
+  .demo-control button { width: 37px; height: 37px; }
+}
+@media (max-width: 620px) {
+  .trip { flex-direction: column; left: var(--left); transform: none; top: calc(var(--top) + 17.4em); gap: .5em; }
+  .trip .instrument + .instrument { border-left: 0; }
+  .demo-control { width: min(94vw, 23em); bottom: calc(var(--bottom) + 76px); }
+}
+.draft {
+  margin-top: .8em;
+  font-size: .79em; font-weight: 680;
+  display: flex; padding-top: .75em; border-top: 1px solid #ffffff29;
+  align-items: center; justify-content: space-between;
+  color: #83e9fb; gap: .29em;
+}
+.conditions-line {
+  display: flex; justify-content: center; align-items: center; gap: .55em;
+  font-size: .79em; color: #d3e2ef; font-weight: 570;
+}
+.conditions-line > span { display: flex; align-items: center; gap: .33em; }
+.conditions-line > span + span { padding-left: .55em; border-left: 1px solid #ffffff47; }
+.conditions-line .icon { width: 1.33em; height: 1.33em; color: var(--volt); }
+@media (max-height: 435px) { .conditions-line { font-size: .8em; } }

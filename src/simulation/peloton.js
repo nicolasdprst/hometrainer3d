@@ -1,0 +1,173 @@
+import { clamp, mix, TAU } from '../math.js'
+import { advance } from './physics.js'
+
+export const levels = [
+  { id: 'easy', name: 'Balade', power: 1.6 },
+  { id: 'sport', name: 'Sportif', power: 2.5 },
+  { id: 'race', name: 'Course', power: 3.6 },
+]
+
+export const jerseys = [0xff5b41, 0x07c2f0, 0xf0f6ff, 0xac70ff, 0xff9f1e,
+  0x16d89f, 0xf14b94, 0x4685ff, 0xf7cb49, 0x02afb5]
+
+// Repères latéraux en mètres. L'interpolation est continue entre deux files.
+const lines = [-2.55, -1.4, -0.25, 0.9, 2.05]
+const startLines = [2, 4, 3, 1, 4, 4, 2, 2, 3, 3]
+const minGap = 2.24
+const clearance = 0.97
+
+export function botSpecs({ count = 0, level = 'sport' }, length) {
+  const pace = levels.find(item => item.id === level) ?? levels[1]
+  const total = clamp(count, 0, 10)
+  const spacing = length / Math.max(1, total)
+  // Un premier vélo visible en amont et des intervalles irréguliers
+  // sur la totalité de la boucle, sans téléportation une fois en route.
+  return startLines.slice(0, total).map((line, index) => {
+    const jitter = 0.145 * Math.sin(index * 3.87)
+    const distance = 43 + spacing * (index + jitter)
+    const body = [66, 74, 81, 69, 62, 78, 71, 65, 75, 82][index]
+    const profile = [0.96, 1.06, 0.98, 1.09, 0.89, 1.04, 0.95, 1.08, 0.91, 1.01][index]
+    return {
+      index, mass: body + 8.5, distance, lane: lines[line], line, body,
+      personalPace: pace.power * body * profile, phase: (1.43 * index + 0.82) % TAU,
+      jersey: jerseys[index], crank: 2.8 * (index + 1),
+    }
+  })
+}
+
+function effort(bot, time) {
+  const { phase, personalPace, road, index, speed } = bot
+  const tempo = 0.061 * Math.sin(time / 7.3 + phase) + 0.084 * Math.sin(time / 21.3 + 2.5 * phase)
+  const attack = 0.18 * Math.max(0, Math.sin(time / 13.8 + phase * 2)) ** 6
+  const relief = clamp(road.grade * 0.017, -0.26, 0.085)
+  const coasting = speed > 15.1 && road.grade < -4.4
+  bot.watts = coasting ? 0 : personalPace * (1 + tempo + attack + relief)
+  bot.cadence = coasting ? 0 : (78 + index % 4 * 3 + 35 * tempo - 1.24 * road.grade) * Math.min(1, speed / 3)
+}
+
+// Écart signé par le trajet le plus court, y compris au passage de la ligne.
+export function gap(from, to, length) {
+  const delta = to - from
+  return delta - length * Math.round(delta / length)
+}
+
+// Fraction de la traînée aérodynamique évitée, jamais de la puissance.
+export function slipstream(meters, lateral, speed) {
+  if (meters < 1.7 || meters >= 14) return 0
+  const alignment = Math.max(0, 1 - (lateral / (0.77 + meters * 0.039)) ** 2)
+  const falloff = Math.exp(-Math.max(0, meters - 2.2) / 5.5) * Math.min(1, (14 - meters) / 4)
+  return 0.37 * falloff * alignment * Math.min(1, speed / 5)
+}
+
+function occupies(other, lane) {
+  const lateral = lines[lane]
+  const end = lines[other.line]
+  return lateral >= Math.min(other.lane, end) - clearance && lateral <= Math.max(other.lane, end) + clearance
+}
+
+function freeLine(rider, lane, pack, length) {
+  if (lane < 0 || lane >= lines.length) return false
+  for (const other of pack) {
+    if (rider === other || !occupies(other, lane)) continue
+    const distance = gap(rider.distance, other.distance, length)
+    const closing = (rider.speed - other.speed) * Math.sign(distance)
+    if (Math.abs(distance) < 3.6 + Math.max(0, closing) * 2.7) return false
+  }
+  return true
+}
+
+function chooseLine(rider, pack, length, time) {
+  if (rider.lane !== lines[rider.line] || time < rider.nextDecision) return
+  rider.nextDecision = time + 0.24
+  let pass = false
+  for (const other of pack) {
+    if (rider === other || !occupies(other, rider.line)) continue
+    const distance = gap(rider.distance, other.distance, length)
+    const closing = rider.speed - other.speed
+    if (distance > 0 && distance < 3.65 + Math.max(0, closing) * 2.45 &&
+        (closing > 0.29 || (distance < 3.25 && rider.watts > other.watts + 5))) {
+      pass = true
+      break
+    }
+  }
+  let target = rider.line
+  if (pass) {
+    for (const side of [-1, 1]) {
+      if (freeLine(rider, rider.line + side, pack, length)) { target += side; break }
+    }
+  } else if (time > rider.hold && rider.line !== rider.home) {
+    const adjacent = rider.line + Math.sign(rider.home - rider.line)
+    if (freeLine(rider, adjacent, pack, length)) target = adjacent
+  }
+  if (target !== rider.line) {
+    rider.from = rider.lane
+    rider.fraction = 0
+    rider.line = target
+    rider.hold = time + 6.8
+  }
+}
+
+function steer(rider, pack, length, dt) {
+  rider.sideSpeed = 0
+  if (rider.lane === lines[rider.line]) return
+  const k = Math.min(1, rider.fraction + dt * 0.56)
+  const next = k === 1 ? lines[rider.line] : mix(rider.from, lines[rider.line], k * k * (3 - 2 * k))
+  for (const other of pack) {
+    if (other === rider) continue
+    const separation = Math.abs(next - other.lane)
+    if (separation >= clearance || separation >= Math.abs(rider.lane - other.lane)) continue
+    if (Math.abs(gap(rider.distance, other.distance, length)) < minGap + 0.6) return
+  }
+  rider.sideSpeed = (next - rider.lane) / dt
+  rider.fraction = k
+  rider.lane = next
+}
+
+export function preparePack(pack) {
+  for (const rider of pack) {
+    rider.home = rider.line = lines.indexOf(rider.lane)
+    rider.nextDecision = 0
+    rider.hold = 0
+  }
+}
+
+// Même physique pour tout le monde. Les décisions de dépassement anticipent
+// les vitesses relatives. Le dernier garde-fou borne le déplacement de ce
+// pas, même en cas d'arrêt brutal ou d'arrivée d'un autre tour.
+export function advancePack(pack, route, time, dt) {
+  for (const rider of pack) {
+    if (rider.personalPace) effort(rider, time)
+    rider.previous = rider.distance
+    chooseLine(rider, pack, route.length, time)
+    steer(rider, pack, route.length, dt)
+  }
+  for (const rider of pack) {
+    rider.draft = 0
+    let leader = null, headway = Infinity
+    for (const other of pack) {
+      if (rider === other) continue
+      const meters = gap(rider.previous, other.previous, route.length)
+      if (meters <= 0) continue
+      const lateral = Math.abs(other.lane - rider.lane)
+      if (meters < 14) rider.draft = Math.max(rider.draft, slipstream(meters, lateral, other.speed))
+      if (lateral < clearance && meters < headway) {
+        leader = other
+        headway = meters
+      }
+    }
+    const before = rider.speed
+    advance(rider, dt)
+    if (!leader) continue
+    const safe = minGap + 0.25 + 0.052 * rider.speed
+    const maxSpeed = Math.max(0, leader.speed + 1.28 * (headway - safe))
+    if (rider.speed > maxSpeed) {
+      rider.speed = Math.max(maxSpeed, before - dt * 4.3)
+      rider.distance = rider.previous + (before + rider.speed) * 0.5 * dt
+    }
+    const limit = rider.previous + Math.max(0, headway - minGap)
+    if (rider.distance > limit) {
+      rider.distance = limit
+      rider.speed = Math.min(leader.speed, rider.speed)
+    }
+  }
+}

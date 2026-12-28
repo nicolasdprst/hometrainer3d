@@ -1,0 +1,129 @@
+import { clamp } from '../math.js'
+import { icon } from './icons.js'
+import { duration, number, rangeFill, setText, slope } from './format.js'
+import { createMap, profile } from './charts.js'
+
+const weather = {
+  clear: ['Sun', 'Soleil'], clouds: ['Cloud', 'Nuages'], mist: ['CloudFog', 'Brume'],
+  rain: ['CloudRain', 'Pluie'], snow: ['Snowflake', 'Neige'], night: ['MoonStar', 'Nuit'],
+  dawn: ['Sunrise', 'Aurore'], dusk: ['Sunset', 'Couchant'],
+}
+const pad = n => String(n).padStart(2, '0')
+
+function instrument(key, symbol, label, unit) {
+  return `<div class="instrument ${key}" aria-label="${label}">
+    ${icon(symbol)}<strong data-value="${key}">—</strong><span>${unit}</span>
+  </div>`
+}
+function control(action, symbol, title) {
+  return `<button data-action="${action}" aria-label="${title}" title="${title}">${icon(symbol)}</button>`
+}
+
+export class Hud {
+  constructor(el, ride, demo, onAction) {
+    this.el = el
+    this.ride = ride
+    el.innerHTML = `
+      <div class="telemetry ride-panel">
+        <div class="watts">
+          <div class="power-label">${icon('Zap')} Puissance <small data-value="origin"></small></div>
+          <strong data-value="power">—</strong><span>W</span>
+        </div>
+        <div class="secondary">
+          ${instrument('speed', 'Gauge', 'Vitesse simulée', 'km/h')}
+          ${instrument('cadence', 'Activity', 'Cadence', 'tr/min')}
+          ${instrument('heartRate', 'Heart', 'Fréquence cardiaque', 'bpm')}
+        </div>
+        <div class="draft" hidden>${icon('Wind')} Aspiration <span data-value="draft"></span></div>
+      </div>
+      <div class="trip ride-panel">
+        ${instrument('time', 'Timer', 'Durée', '')}
+        ${instrument('distance', 'Route', 'Distance', 'km')}
+        ${instrument('gain', 'Mountain', 'Dénivelé positif', 'm')}
+      </div>
+      <div class="navigation ride-panel">
+        <div class="map-title">${ride.route.name}</div>
+        <div class="conditions-line"><span data-value="weather"></span><span data-value="clock" aria-label="Heure sur le circuit"></span></div>
+        <div class="map-wrap"></div>
+        <div class="map-stats">
+          <span>Tour <b data-value="lap"></b></span>
+          <strong>${icon('TrendingUp')}<span data-value="slope"></span><span class="percent">%</span></strong>
+        </div>
+        ${profile(ride.route, true)}
+      </div>
+      <div class="race-message" role="status" hidden></div>
+      ${demo ? `<div class="demo-control ride-panel">
+        <label for="demoW">${icon('Gamepad2')} Mode démo <output for="demoW"></output></label>
+        <div>
+          ${control('less', 'Minus', 'Diminuer la puissance')}
+          <input type="range" min="0" max="600" step="5" id="demoW" value="${ride.source.watts}" aria-label="Puissance démo en watts">
+          ${control('more', 'Plus', 'Augmenter la puissance')}
+        </div>
+      </div>` : ''}
+      <div class="controls">
+        ${control('camera', 'Camera', 'Changer de caméra')}
+        ${control('pause', 'Pause', 'Pause')}
+        ${control('quit', 'LogOut', 'Quitter la sortie')}
+      </div>
+    `
+    this.fields = Object.fromEntries([...el.querySelectorAll('[data-value]')].map(e => [e.dataset.value, e]))
+    this.notice = el.querySelector('.race-message')
+    this.updatePosition = createMap(ride.route, el.querySelector('.map-wrap'), ride.bots)
+    if (demo) {
+      this.range = el.querySelector('#demoW')
+      this.range.oninput = () => this.setPower(this.range.valueAsNumber)
+      this.setPower(ride.source.watts)
+    }
+    el.onclick = e => {
+      const action = e.target.closest('button')?.dataset.action
+      if (action === 'less' || action === 'more') this.setPower(ride.source.watts + (action === 'less' ? -10 : 10))
+      else if (action) onAction(action)
+    }
+    this.update()
+  }
+
+  setPower(watts) {
+    this.ride.source.watts = clamp(watts, 0, 600)
+    this.range.value = this.ride.source.watts
+    rangeFill(this.range)
+    setText(this.el.querySelector('output'), this.range.value + ' W')
+  }
+
+  update() {
+    const { metrics, rider, time, route, gain } = this.ride
+    const fields = this.fields
+    const { hour, description } = this.ride.climate
+    const condition = description !== 'clear' ? description
+      : hour < 5.45 || hour >= 19.6 ? 'night' : hour < 7.5 ? 'dawn' : hour >= 17 ? 'dusk' : 'clear'
+    if (condition !== this.condition) {
+      this.condition = condition
+      const [symbol, label] = weather[condition]
+      fields.weather.innerHTML = icon(symbol) + label
+    }
+    setText(fields.clock, pad(Math.floor(hour)) + ' h ' + pad(Math.floor(hour * 60) % 60))
+    setText(fields.power, number(metrics.power))
+    setText(fields.origin, metrics.estimated ? 'est.' : '')
+    setText(fields.speed, number(rider.speed * 3.6, 1))
+    setText(fields.heartRate, number(metrics.heartRate))
+    fields.heartRate.parentElement.hidden = metrics.heartRate == null
+    setText(fields.cadence, number(metrics.cadence))
+    setText(fields.distance, number(rider.distance / 1000, 2))
+    setText(fields.gain, number(gain))
+    setText(fields.slope, slope(rider.road.grade))
+    setText(fields.time, duration(time))
+    setText(fields.lap, 1 + Math.floor(rider.distance / route.length))
+    fields.draft.parentElement.hidden = rider.draft < 0.035
+    setText(fields.draft, '−' + number(rider.draft * 100) + ' %')
+    this.updatePosition(rider)
+  }
+
+  message(text) {
+    this.notice.hidden = !text
+    setText(this.notice, text)
+  }
+
+  dispose() {
+    this.el.onclick = null
+    this.el.replaceChildren()
+  }
+}

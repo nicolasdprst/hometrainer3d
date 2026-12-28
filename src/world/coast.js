@@ -1,0 +1,156 @@
+import { clamp, mix, TAU } from '../math.js'
+import { point, tint } from './geometry.js'
+import { chevron, parapet, rail, reflector } from './road.js'
+import { boulder, cypress, grasses, pick, shrub, stonePine } from './vegetation.js'
+import { house, lighthouse, sailboat } from './architecture.js'
+
+const limestone = [0xc79f76, 0xd4ae89, 0xb69b87, 0xe9c69e, 0xd4b795]
+const meadow = [0x9ea148, 0xb6ac52, 0xbabc6b, 0x7d8f39]
+const rock = [0x857a71, 0xb9a892, 0xd4ba9e, 0x9a8673]
+const olive = [0x486736, 0x768944, 0x6a8245, 0x928e48]
+
+function relief(route, s) {
+  const phase = TAU * s / route.length
+  const cliff = clamp(0.54 + 0.41 * Math.cos(phase * 11) + 0.32 * Math.sin(phase * 19), 0.12, 1)
+  const inlet = Math.sin(phase * 12 - 1.45)
+  return { cliff, inlet }
+}
+
+function edge(route, s) {
+  const p = route.at(s)
+  const { cliff, inlet } = relief(route, s)
+  const phase = TAU * s / route.length
+  const spread = Math.max(0, inlet)
+  const rough = Math.sin(phase * 233) + 0.55 * Math.cos(phase * 516)
+  const left = [
+    point(p, -4.46, -0.07), point(p, -5.52 - 6.4 * spread, -0.27 - 0.14 * rough),
+    point(p, -6.8 - 13 * spread, -0.68 * p.y + rough), point(p, -10.2 - 17 * spread, -p.y + 0.53),
+    point(p, -12.4 - 20 * spread, -p.y - 0.54),
+  ]
+  const right = [
+    point(p, 4.46, -0.07), point(p, 5.78, cliff * (0.28 + 0.17 * rough)),
+    point(p, 9.5, 3.65 * cliff + rough * 0.7),
+    point(p, 15, 8.07 * cliff + rough * 1.3),
+    point(p, 27, 12.7 * cliff + Math.sin(phase * 67) * 2.67),
+    point(p, 52, cliff * 20.6 + Math.cos(phase * 44) * 5.9),
+    point(p, 97, 16 + 34 * cliff + Math.sin(phase * 31) * 9.1),
+    point(p, 179, 28 + Math.sin(phase * 47) * 12),
+  ]
+  return { left, right, cliff }
+}
+
+export function coastSector({ route, from, to, index, rand, nature, solid, stone, high }) {
+  const count = 16
+  const step = (to - from) / count
+  const mid = (from + to) / 2
+  const { cliff, inlet } = relief(route, mid)
+  const village = cliff < 0.47 || index % 7 === 1
+  const railing = index % 11 > 7
+  let previous = edge(route, from)
+  for (let i = 1; i <= count; i++) {
+    const s = from + step * i
+    const next = edge(route, s)
+    for (let j = 0; j < next.left.length - 1; j++) {
+      const col = pick(j === 0 ? meadow : j === 3 ? limestone : [0xbbada2, 0xbfb1a5, 0xc0ad98], rand)
+      nature.quad(previous.left[j], next.left[j], next.left[j + 1], previous.left[j + 1], col)
+    }
+    for (let j = 0; j < next.right.length - 1; j++) {
+      const col = pick(j === 0 ? meadow : j < 4 && cliff > 0.54 ? limestone : (j >= 4 ? [0x67864d, 0x658449, 0x64804e] : olive), rand)
+      nature.quad(previous.right[j], next.right[j], next.right[j + 1], previous.right[j + 1],
+        tint(col, 0.91), tint(col, 1.11))
+    }
+    previous = next
+    const a = route.at(s - step), b = route.at(s)
+    if (railing) rail(solid, a, b, -1)
+    else parapet(stone, solid, a, b, -1, step, index % 4 === 3 ? 0.36 : 0.544)
+    if (i % 6 === 0) reflector(solid, a, 1)
+    if (i % 4 === 0 && Math.abs(a.curve) > 0.0105) {
+      chevron(solid, a, -Math.sign(a.curve))
+    }
+    if (rand() > 0.42) {
+      const y = -a.y + rand() * 1.0
+      boulder(nature, rand, point(a, -10 - 13 * Math.max(0, inlet) - rand() * 5, y),
+        0.6 + 2.9 * rand(), pick(rock, rand))
+    }
+    const roadside = i % 4 === 1 || rand() < 0.42
+    if (roadside) {
+      shrub(nature, rand, point(b, -4.99 - rand(), -0.27), 0.46 + rand() * 0.73,
+        i % 4 === 1 || rand() < 0.43, high)
+    }
+    if (rand() > 0.13) {
+      const width = 0.68 + rand() * 1.65
+      boulder(nature, rand, point(a, 5.03 + width * 1.58, 0.17), width, pick(limestone, rand), cliff + 0.33)
+    }
+    if (cliff > 0.43 && !village) {
+      const size = 2.2 + 3.42 * rand()
+      boulder(nature, rand, point(a, 8.1 + size, 1.81 * cliff), size,
+        pick(limestone, rand), 0.72 + 1.07 * rand())
+    }
+    const distance = 4.93 + 1.5 * rand()
+    shrub(nature, rand, point(a, distance, (distance - 4.83) * 0.24),
+      0.37 + rand() * 0.82, rand() > 0.64, high)
+    for (let k = 0; k < (high ? 6 : 3); k++) {
+      const v = route.at(s - rand() * step)
+      grasses(nature, rand, point(v, 4.19 + rand() * 0.81, -0.028), 0.13 + rand() * 0.34,
+        pick(meadow, rand))
+      if (rand() > 0.67) {
+        boulder(nature, rand, point(v, 3.87 + rand() * 0.73, -0.068),
+          0.055 + rand() * 0.15, pick(rock, rand))
+      }
+    }
+  }
+
+  for (let i = 0; i < (high ? 13 : 8); i++) {
+    const s = mix(from, to, rand())
+    const p = route.at(s)
+    const { cliff: slope } = relief(route, s)
+    const offset = 12 + rand() * 33
+    const y = Math.max(0, (offset < 15 ? (offset - 6) * 0.71 : (offset - 15) * 0.4 + 7) * slope)
+    const place = point(p, offset, y - 1.85)
+    if (rand() < 0.42) stonePine(nature, rand, place, 5 + rand() * 9.77, false)
+    else cypress(nature, rand, place, 7 + rand() * 8.31)
+  }
+  if (village) {
+    for (let i = 0; i < 3; i++) {
+      const p = route.at(mix(from, to, (i + 0.5) / 3))
+      const offset = i === 1 ? 17 : 10.77
+      house(solid, rand, p, offset, (offset - 5) * 0.76 * cliff + 0.46)
+      cypress(nature, rand, point(p, 7.72, 0.75 * cliff, 6), 6.7 + rand() * 4.64)
+    }
+  }
+  const n = village ? 2 : 4
+  for (let i = 0; i < n; i++) {
+    const p = route.at(mix(from, to, (i + 0.31 + rand() * 0.39) / n))
+    const dist = 5.78 + 2.94 * rand()
+    const foot = point(p, dist, Math.max(0, dist - 6.1) * 0.6 * cliff)
+    if (rand() > 0.3 || i === 0) stonePine(nature, rand, foot, 6.21 + rand() * 4.81, high)
+    else cypress(nature, rand, foot, 5.39 + rand() * 5.24)
+  }
+
+  if (index % 13 === 0 || index % 13 === 8) {
+    const p = route.at(from + 7.63)
+    stonePine(nature, rand, point(p, -5.08, -0.56), 9.91, high)
+    shrub(nature, rand, point(p, -4.98, -0.37), 1.27, true, high)
+  }
+  if (inlet > 0.5) {
+    for (let i = 0; i < 4; i++) {
+      const p = route.at(mix(from, to, rand()))
+      const place = point(p, -5.9 - 3.6 * rand(), -0.6)
+      stonePine(nature, rand, place, 5.3 + rand() * 4.9, high)
+    }
+  }
+  if (index % 17 === 2) {
+    const p = route.at(mid)
+    const offset = -52 - 8 * Math.max(0, inlet)
+    const island = point(p, offset, -p.y)
+    for (let i = 0; i < 18; i++) {
+      boulder(nature, rand, point(p, offset + 13 * (rand() - 0.5), 1.8 * rand() - p.y, (rand() - 0.5) * 19),
+        1.93 + 3.84 * rand(), pick(rock, rand))
+    }
+    lighthouse(solid, [island[0], 4.08, island[2]], 1.24)
+  }
+  if (index % 6 === 1) {
+    const p = route.at(mid)
+    sailboat(solid, point(p, -58 - rand() * 64, -p.y), 1.06 + rand() * 1.16, rand() * 6)
+  }
+}
