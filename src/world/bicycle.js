@@ -110,11 +110,12 @@ export function buildBike(b, detail, trim) {
   b.tube(lerp(BB, fork, 0.65), lerp(BB, fork, 0.82), 0.037, trim)
   if (!detail) return
 
-  // Porte-bidon et bouchon.
-  b.loft([0, 0.406, 0.028], [0, 0.638, 0.085],
-    [[0, 0.034], [0.68, 0.037], [0.78, 0.028], [0.85, 0.036], [0.89, 0.036, 0.036, trim],
-      [0.94, 0.032, 0.032, black], [1, 0.009, 0.009, black]], 0xe9f1fb)
-  b.tube([0, 0.427, 0.031], [0, 0.465, 0.041], 0.0378, trim)
+// Le bidon amovible suit la main du cycliste.
+  for (const side of SIGNS) {
+    b.tube([side * .032, .431, -.081], [side * .039, .538, -.161], .005, carbon)
+    b.tube([side * .039, .538, -.161], [side * .012, .575, -.136], .004, trim)
+  }
+
   // Freins à disque, cassette, chaîne et galets.
   for (const hub of [REAR, FRONT]) {
     ring(b, add(hub, [-0.037, 0, 0]), 0.071, 0.002, 0.009, 0x85909b, 24)

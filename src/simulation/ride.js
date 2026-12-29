@@ -1,3 +1,4 @@
+import { Recorder } from '../sessions/recorder.js'
 import { climateAt } from './climate.js'
 import { advancePack, botSpecs, preparePack } from './peloton.js'
 import { damp, mod, TAU } from '../math.js'
@@ -39,7 +40,9 @@ export class Ride {
   constructor(route, options, source) {
     this.route = route
     this.source = source
+    this.recorder = new Recorder(options.profile, source instanceof DemoSource)
     this.rider = riderAt(route, options.body + options.bike, 0, 0.9)
+    this.rider.body = options.body
     this.bots = botSpecs(options, route.length).map(spec => Object.assign(
       riderAt(route, spec.mass, spec.distance, spec.lane), spec,
     ))
@@ -97,10 +100,11 @@ export class Ride {
       this.powerTime += dt
       this.maxPower = Math.max(this.maxPower, rider.watts)
     }
-    if (cadence != null) {
+    if (cadence > 0) {
       this.cadenceSum += cadence * dt
       this.cadenceTime += dt
     }
+    this.recorder.update(this, dt)
   }
 
   summary() {

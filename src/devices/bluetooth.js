@@ -17,9 +17,9 @@ const sources = {
   power: ['power', 'ftms'],
   cadence: ['csc', 'power', 'ftms'],
   speed: ['csc', 'power', 'ftms'],
-  heartRate: ['hr', 'ftms'],
+  heartRate: ['hr', 'ftms'], resistance: ['ftms'], calories: ['ftms'],
 }
-const maxima = { power: 5000, cadence: 250, speed: 160, heartRate: 250 }
+const maxima = { power: 5000, cadence: 250, speed: 160, heartRate: 250, resistance: 32767, calories: 65534 }
 const services = channels.map(([, service]) => service)
 const FRESHNESS = 5000
 
@@ -172,10 +172,11 @@ class Link {
 
   update(protocol, sample, now) {
     const channel = this.data[protocol] ??= {}
+    if (protocol === 'ftms' && sample.energy != null) sample.calories = sample.energy
     for (const field of Object.keys(sources)) {
       const value = sample[field]
-      if (!Number.isFinite(value) || value > maxima[field] || (field === 'power' ? value < -2000 : value < 0)) continue
-      channel[field] = { value: Math.max(0, value), time: now }
+      if (!Number.isFinite(value) || value > maxima[field] || value < (field === 'power' ? -2000 : field === 'resistance' ? -32768 : 0)) continue
+      channel[field] = { value: field === 'resistance' ? value : Math.max(0, value), time: now }
       this.lastData = now
     }
     if (protocol === 'hr' && sample.heartRate == null) delete channel.heartRate
@@ -251,7 +252,7 @@ export class BluetoothHub extends EventTarget {
     // Priorité aux capteurs dédiés. On ne remplace que les mesures absentes
     // ou périmées, indépendamment pour chaque champ.
     for (const [field, profiles] of Object.entries(sources)) {
-      result[field] = null
+      if (field !== 'resistance' && field !== 'calories') result[field] = null
       for (const profile of profiles) {
         for (const device of connected) {
           const sample = device.data[profile]?.[field]
@@ -259,7 +260,7 @@ export class BluetoothHub extends EventTarget {
           result[field] = sample.value
           break
         }
-        if (result[field] !== null) break
+        if (result[field] != null) break
       }
     }
     return result

@@ -1,3 +1,8 @@
+export function escape(text) {
+  return String(text ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
+}
+
 export function number(value, decimals = 0) {
   return Number.isFinite(value) ? value.toFixed(decimals).replace('.', ',') : '—'
 }

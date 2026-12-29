@@ -1,0 +1,144 @@
+import { Vector3 } from 'three'
+import { clamp, damp, mix } from '../math.js'
+import { BB, CRANK, GRIP, SIGNS } from './bicycle.js'
+
+export const THIGH = .45, SHIN = .443, HUMERUS = .298, FOREARM = .305
+export const HEAD = [0, .468, -.592]
+export const SHOULDER = [.18, .318, -.412]
+export const CAGE = [0, .56, -.163]
+const CAGE_ANGLE = -.89
+const up = new Vector3(0, 1, 0)
+const axis = new Vector3(), bend = new Vector3(), joint = new Vector3(), direction = new Vector3()
+const hip = new Vector3(), ankle = new Vector3(), shoulder = new Vector3(), hand = new Vector3()
+const nozzle = new Vector3()
+const smooth = (t, a, b) => {
+  const x = clamp((t - a) / (b - a), 0, 1)
+  return x * x * (3 - 2 * x)
+}
+
+function orient(bone, from, to, length) {
+  bone.position.copy(from)
+  direction.subVectors(to, from)
+  const size = direction.length()
+  bone.scale.y = size / length
+  bone.quaternion.setFromUnitVectors(up, direction.divideScalar(size || 1))
+}
+
+// Trouver le coude ou le genou par l'intersection des deux sphères
+// centrées aux extrémités du membre. Les mains et pieds restent attachés.
+function limb(first, second, base, tip, a, b, x, y, z) {
+  axis.subVectors(tip, base)
+  const distance = Math.max(.001, axis.length())
+  axis.divideScalar(distance)
+  bend.set(x, y, z)
+  bend.addScaledVector(axis, -bend.dot(axis)).normalize()
+  const offset = (a * a - b * b + distance * distance) / (2 * distance)
+  const radius = Math.sqrt(Math.max(0, a * a - offset * offset))
+  joint.copy(base).addScaledVector(axis, offset).addScaledVector(bend, radius)
+  orient(first, base, joint, a)
+  orient(second, joint, tip, b)
+}
+
+function leg(bones, start, sign, phase, pelvis, standing) {
+  const shoe = bones[start + 2]
+  const angle = -.15 + sign * .143 * Math.sin(phase + .58) - standing * .335
+  const c = Math.cos(angle), s = Math.sin(angle)
+  shoe.position.set(sign * .1, BB[1] + sign * CRANK * Math.cos(phase), BB[2] - sign * CRANK * Math.sin(phase))
+  shoe.rotation.x = angle
+  ankle.copy(shoe.position)
+  ankle.y += .071 * c - .115 * s
+  ankle.z += .115 * c + .071 * s
+  hip.copy(pelvis.position)
+  hip.x += sign * .091
+  limb(bones[start], bones[start + 1], hip, ankle, THIGH, SHIN, sign * .058, 0, -1)
+}
+
+export class RiderPose {
+  constructor(bones, detail) {
+    this.bones = bones
+    this.detail = detail
+    this.stand = this.sprint = this.coast = this.drink = this.sway = 0
+    this.nextDrink = 42
+  }
+
+  update(rider, dt, time, lean) {
+    const { cadence, crank, speed, road, watts } = rider
+    const { bones } = this
+    const body = rider.body ?? rider.mass - 8.5
+    const climbing = clamp(road.grade / 7, 0, 1)
+    const threshold = clamp(body * (4.15 - climbing * .73), 240, 380)
+    const sprintWatts = clamp(body * 6.05, 395, 545)
+    const strong = watts >= threshold * (this.strong ? .86 : 1) && cadence > 15
+    const attack = watts >= sprintWatts * (this.attack ? .86 : 1) && cadence > 50
+    this.strong = strong
+    this.attack = attack
+    if (this.detail && this.drink === 0 && time >= this.nextDrink && !strong && speed > 3 &&
+        watts < threshold * .91 && Math.abs(road.curve) * speed < .09 && road.grade < 7) {
+      this.drink = .001
+      this.nextDrink = time + 225
+    }
+    if (this.drink) {
+      // Si l'effort reprend, raccourcir la gorgée et ranger le bidon.
+      if (strong && this.drink > 2.35 && this.drink < 4.1) this.drink = 4.1
+      this.drink += dt * (strong ? 2 : 1)
+      if (this.drink >= 6.5) this.drink = 0
+    }
+    const stand = this.stand = damp(this.stand, strong && !this.drink ? 1 : 0, 4.1, dt)
+    const sprint = this.sprint = damp(this.sprint, attack && !this.drink ? 1 : 0, 3.7, dt)
+    const coast = this.coast = damp(this.coast, watts < 10 && speed > 9 ? 1 : 0, 2.6, dt)
+    const reach = smooth(this.drink, 0, .87) - smooth(this.drink, 5.63, 6.5)
+    const lift = smooth(this.drink, .88, 2.42) - smooth(this.drink, 4.08, 5.62)
+    const sip = smooth(this.drink, 2.12, 2.68) - smooth(this.drink, 3.88, 4.38)
+    const lower = reach * (1 - lift)
+    const effort = clamp(cadence / 84, 0, 1.22)
+    const beat = Math.sin(crank + .13) * effort
+    const breath = Math.sin(time * (rider.index == null ? 2.77 : 2.25) + (rider.phase || 0))
+    const rock = beat * (.011 + .072 * stand + .026 * sprint)
+    this.sway = rock
+    const torso = bones[4], head = bones[11], bottle = bones[18], pelvis = bones[19]
+    pelvis.position.set(rock * .68 - .01 * lower,
+      1.052 + .069 * stand + (.004 + .011 * stand) * Math.cos(2 * crank) * effort,
+      .179 - .105 * stand - .021 * sprint - .018 * lower)
+    pelvis.rotation.z = -.37 * rock
+    torso.position.copy(pelvis.position)
+    torso.rotation.set(.012 + climbing * .06 - .386 * sprint - .21 * coast - .385 * lower
+      + .123 * lift + .009 * breath + .014 * Math.cos(2 * crank) * effort,
+    -.018 * Math.cos(crank) * effort - .105 * stand * beat + .095 * lift,
+    -.32 * lean - .036 * beat - 1.64 * rock + .197 * lower + .053 * lift, 'ZXY')
+    head.position.fromArray(HEAD).applyQuaternion(torso.quaternion).add(torso.position)
+    head.rotation.set(-.08 - .106 * sprint - .24 * lower + .19 * sip + .017 * breath,
+      clamp(-road.curve * speed * 1.8, -.33, .33) + .28 * lift + .026 * Math.sin(time * 1.71),
+      -.75 * rock - .22 * lean + .053 * sip, 'YXZ')
+    if (this.detail) {
+      // Le point supérieur du bidon rejoint la bouche. La main, elle,
+      // reste sur le corps du bidon pendant sa sortie et son retour.
+      nozzle.set(0, -.048, -.093).applyQuaternion(head.quaternion).add(head.position)
+      bottle.rotation.set(mix(CAGE_ANGLE, 1.32 + .55 * sip, lift), .16 * sip, -.38 * sip, 'YXZ')
+      direction.set(0, .112, 0).applyQuaternion(bottle.quaternion)
+      bottle.position.fromArray(CAGE).lerp(nozzle.sub(direction), lift)
+      bottle.position.x -= .347 * Math.sin(Math.PI * lift)
+      bottle.position.z -= .085 * Math.sin(Math.PI * lift)
+    }
+    for (const sign of SIGNS) {
+      leg(bones, sign < 0 ? 5 : 8, sign, crank, pelvis, stand)
+      const arm = sign < 0 ? 12 : 15
+      shoulder.fromArray(SHOULDER)
+      shoulder.x *= sign
+      shoulder.applyQuaternion(torso.quaternion).add(torso.position)
+      const drop = smooth(sprint, sign < 0 ? .02 : .26, sign < 0 ? .78 : .98)
+      hand.set(sign * (GRIP[0] + drop * .008 + .04 * Math.sin(Math.PI * drop)),
+        GRIP[1] - .14 * drop, GRIP[2] + .039 * drop)
+      const grab = sign < 0 ? reach : 0
+      if (grab > 0) {
+        hand.lerp(bottle.position, grab)
+        hand.x -= .026 * grab + .115 * Math.sin(grab * Math.PI)
+      }
+      limb(bones[arm], bones[arm + 1], shoulder, hand, HUMERUS, FOREARM,
+        sign * (.42 + .33 * stand + .63 * grab), -.72 - .62 * grab, .87)
+      const glove = bones[arm + 2]
+      glove.position.copy(hand)
+      glove.rotation.set(-.22 + .41 * drop - .51 * grab, -.19 * sign, .9 * grab)
+    }
+    return rock
+  }
+}

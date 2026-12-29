@@ -1,3 +1,4 @@
+import { zoneIndex, ZONES } from '../sessions/analytics.js'
 import { clamp } from '../math.js'
 import { icon } from './icons.js'
 import { duration, number, rangeFill, setText, slope } from './format.js'
@@ -28,11 +29,20 @@ export class Hud {
         <div class="watts">
           <div class="power-label">${icon('Zap')} Puissance <small data-value="origin"></small></div>
           <strong data-value="power">—</strong><span>W</span>
+          <div class="power-extras">
+            <span>Moy. <b data-value="average">—</b></span>
+            <span>Max. <b data-value="peak">—</b></span>
+          </div>
+          <div class="power-zone" data-value="zone" hidden></div>
         </div>
         <div class="secondary">
           ${instrument('speed', 'Gauge', 'Vitesse simulée', 'km/h')}
           ${instrument('cadence', 'Activity', 'Cadence', 'tr/min')}
           ${instrument('heartRate', 'Heart', 'Fréquence cardiaque', 'bpm')}
+        </div>
+        <div class="ftms-extras" hidden>
+          <span>Résist. <b data-value="resistance"></b></span>
+          <span><b data-value="calories"></b> kcal</span>
         </div>
         <div class="draft" hidden>${icon('Wind')} Aspiration <span data-value="draft"></span></div>
       </div>
@@ -100,9 +110,24 @@ export class Hud {
       const [symbol, label] = weather[condition]
       fields.weather.innerHTML = icon(symbol) + label
     }
-    setText(fields.clock, pad(Math.floor(hour)) + ' h ' + pad(Math.floor(hour * 60) % 60))
+    setText(fields.clock, pad(Math.floor(hour)) + ' h ' + pad(Math.floor(hour * 60 + 1e-8) % 60))
     setText(fields.power, number(metrics.power))
     setText(fields.origin, metrics.estimated ? 'est.' : '')
+    const { powerTime, joules, maxPower, recorder } = this.ride
+    setText(fields.average, number(powerTime ? joules / powerTime : null))
+    setText(fields.peak, number(powerTime ? maxPower : null))
+    const ftp = recorder.profile.ftp_watts
+    const index = zoneIndex(metrics.power, ftp)
+    fields.zone.hidden = index < 0
+    if (index >= 0) {
+      fields.zone.style.color = ZONES[index][2]
+      setText(fields.zone, 'Z' + (index + 1) + ' · ' + ZONES[index][0] + ' · ' + number(100 * metrics.power / ftp) + ' %')
+    }
+    fields.resistance.parentElement.hidden = metrics.resistance == null
+    fields.calories.parentElement.hidden = recorder.energy == null
+    fields.calories.parentElement.parentElement.hidden = metrics.resistance == null && recorder.energy == null
+    setText(fields.resistance, number(metrics.resistance, 1))
+    setText(fields.calories, number(recorder.energy))
     setText(fields.speed, number(rider.speed * 3.6, 1))
     setText(fields.heartRate, number(metrics.heartRate))
     fields.heartRate.parentElement.hidden = metrics.heartRate == null

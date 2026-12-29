@@ -24,6 +24,13 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url)
   url.search = ''
   const key = url.href === self.registration.scope ? index : url.href
+  // Le lien de mise à jour ouvre la version du serveur en ligne et reste
+  // utilisable au prochain lancement sans réseau.
+  if (key === new URL('./rouler.html', self.registration.scope).href) {
+    event.respondWith(fetch(request, { cache: 'no-cache' })
+      .catch(() => caches.open(cacheName).then(cache => cache.match(index))))
+    return
+  }
   if (!urls.has(key)) return
   event.respondWith(caches.open(cacheName).then(async cache =>
     (await cache.match(key)) || fetch(request)))

@@ -1,17 +1,16 @@
 import { test, expect } from '@playwright/test'
 
-test('les trois circuits et les vingt ambiances · surfaces, préchargement et libération WebGL', async ({ page }) => {
+test('les trois circuits pendant une journée · surfaces, préchargement et libération WebGL', async ({ page }) => {
   test.setTimeout(150000)
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
   await page.setViewportSize({ width: 640, height: 384 })
   await page.goto('/')
-  const reports = await page.evaluate(async () => {
+  const { reports, final } = await page.evaluate(async () => {
     const { RideRenderer } = await import('/src/world/renderer.js')
     const { circuits } = await import('/src/simulation/circuits.js')
     const { DemoSource, Ride, updatePose } = await import('/src/simulation/ride.js')
-    const { weatherChoices, lightChoices } = await import('/src/conditions.js')
     const reports = []
     document.querySelector('#menu').hidden = true
     document.querySelector('#ride').hidden = false
@@ -36,29 +35,31 @@ test('les trois circuits et les vingt ambiances · surfaces, préchargement et l
       const actual = world.sectors.get(index).children[0].geometry
       if (actual.index.array !== parts.asphalt.indices) throw Error('Le maillage transféré a été ignoré')
       const pixels = new Set()
-      for (const weather of weatherChoices) {
-        for (const light of lightChoices) {
-          engine.setConditions({ weather: weather.id, light: light.id })
-          if (engine.atmosphere.fall.visible !== ['rain', 'snow'].includes(weather.id)) {
-            throw Error('Précipitations incohérentes')
-          }
-          gl.readPixels(296, 68, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sample)
-          pixels.add(sample.join(','))
-          if (gl.getError() !== gl.NO_ERROR) throw Error('Erreur de rendu ' + circuit.id)
+      for (const seconds of [0, 40, 87, 135, 180, 254, 331, 459, 580, 740, 875, 980, 1100, 1290, 1500, 1700, 1799]) {
+        ride.time = seconds
+        engine.draw(0)
+        if (engine.atmosphere.fall.visible !== (ride.climate.snow + ride.climate.rain > .005)) {
+          throw Error('Précipitations incohérentes')
         }
+        gl.readPixels(296, 68, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sample)
+        pixels.add(sample.join(','))
+        if (gl.getError() !== gl.NO_ERROR) throw Error('Erreur de rendu ' + circuit.id)
       }
       engine.end()
       reports.push({ distinct: pixels.size, ...engine.gl.info.memory })
     }
     engine.dispose()
-    return reports
+    return { reports, final: { ...engine.gl.info.memory } }
   })
   expect(errors).toEqual([])
+  expect(final).toEqual({ geometries: 0, textures: 0 })
+  expect(new Set(reports.map(r => r.textures)).size).toBe(1)
   expect(reports).toHaveLength(3)
   for (const report of reports) {
     expect(report.distinct).toBeGreaterThan(10)
     expect(report.geometries).toBe(0)
-    // La carte d'ombre de contact est partagée entre les sorties.
-    expect(report.textures).toBeLessThanOrEqual(1)
+    // Une texture interne Three.js et l'ombre de contact restent partagées
+    // entre les sorties. La destruction du moteur doit libérer les deux.
+    expect(report.textures).toBeLessThanOrEqual(2)
   }
 })

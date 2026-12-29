@@ -293,7 +293,7 @@ export class Atmosphere {
     this.quality(quality)
   }
 
-quality(quality) {
+  quality(quality) {
     this.high = quality === 'high'
     this.fall.geometry.instanceCount = this.high ? 4200 : 2400
     // Résolution stable même pendant une transition météo. La douceur des

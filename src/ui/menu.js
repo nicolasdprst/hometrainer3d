@@ -1,5 +1,5 @@
 import { icon, logo } from './icons.js'
-import { duration, number } from './format.js'
+import { number } from './format.js'
 import { profile } from './charts.js'
 import { inFullscreen } from '../platform.js'
 import { clamp } from '../math.js'
@@ -22,6 +22,10 @@ function header(active) {
         </button>`).join('')}
       </nav>` : ''}
     <div class="tools">
+      ${active === 0 ? `
+        <button data-action="account" class="user-tag" aria-label="Compte et profil" title="Compte et profil">${icon('UserRound')}<span></span></button>
+        <button data-action="history" class="round" title="Historique" aria-label="Historique">${icon('History')}</button>
+      ` : ''}
       <button class="round" data-action="settings" title="Réglages" aria-label="Réglages">${icon('Settings')}</button>
       <button class="round" data-action="full" title="Plein écran" aria-label="Plein écran">${icon(inFullscreen() ? 'Minimize' : 'Maximize')}</button>
     </div>
@@ -134,27 +138,12 @@ function peloton(options) {
   </section>`
 }
 
-function summary(route, stats) {
-  const metric = (symbol, label, value, suffix = '') =>
-    `<div class="metric"><span>${icon(symbol)}${label}</span><b>${value}${unit(suffix)}</b></div>`
-  return `<section class="main-column recap">
-    <div class="overline">${icon('Flag')} ${route.name}</div>
-    <h1>Sortie terminée <em>!</em></h1>
-    <div class="glass result-grid">
-      ${metric('Timer', 'Durée', duration(stats.time))}
-      ${metric('Route', 'Distance', number(stats.distance / 1000, 2), 'km')}
-      ${metric('Zap', 'Puissance moy.', number(stats.power), 'W')}
-      ${metric('Zap', 'Puissance max.', number(stats.maxPower), 'W')}
-      ${metric('Activity', 'Cadence moy.', number(stats.cadence), 'tr/min')}
-      ${metric('Mountain', 'Dénivelé positif', number(stats.gain), 'm')}
-    </div>
-    ${stats.usedEstimation ? '<p>La puissance inclut des estimations.</p>' : ''}
-    <button class="primary next" data-step="0">Retour à l’accueil ${icon('ArrowRight')}</button>
-  </section>`
-}
+
 
 export class Menu {
-  constructor(el, options, action, save, hub) {
+  constructor(el, options, action, save, hub, library) {
+    this.library = library
+    library.addEventListener('change', () => this.updateAccount())
     this.hub = hub
     this.el = el
     this.options = options
@@ -163,17 +152,17 @@ export class Menu {
     el.addEventListener('click', event => this.handle(event.target.closest('button')))
   }
 
-  show(step, summaryData) {
+  show(step) {
     const options = this.options
     this.step = step
-    const html = step === -1 ? summary(summaryData.route, summaryData.stats)
-      : step === 1 ? choose(options) : step === 2 ? peloton(options) : home(options)
+    const html = step === 1 ? choose(options) : step === 2 ? peloton(options) : home(options)
     this.el.hidden = false
     this.el.dataset.stage = step
     this.el.innerHTML = `${header(step)}<main>${html}</main>`
     this.el.scrollTop = 0
     if (step === 2) this.updatePack()
     this.refreshSensors()
+    this.updateAccount()
     for (const input of this.el.querySelectorAll('[data-weight]')) {
       const key = input.id
       input.onfocus = () => input.select()
@@ -181,6 +170,14 @@ export class Menu {
       input.onkeydown = e => { if (e.key === 'Enter') input.blur() }
       this.setWeight(key, options[key])
     }
+  }
+
+  updateAccount() {
+    const target = this.el.querySelector('.user-tag')
+    if (!target) return
+    const profile = this.library.profile
+    target.classList.toggle('connected', !!profile?.owner_id)
+    target.querySelector('span').textContent = this.library.signedIn ? profile?.display_name || 'Profils' : 'Connexion'
   }
 
   refreshSensors() {

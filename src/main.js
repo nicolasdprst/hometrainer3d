@@ -1,6 +1,10 @@
 import './ui/base.css'
 import './ui/menu.css'
 import './ui/ride.css'
+import './ui/journal.css'
+import { Library } from './sessions/library.js'
+import { Journal } from './ui/journal.js'
+import { accountDialog } from './ui/account.js'
 import { circuits } from './simulation/circuits.js'
 import { DemoSource, Ride } from './simulation/ride.js'
 import { loadSettings, saveSettings, fullScreen, inFullscreen, wake } from './platform.js'
@@ -17,7 +21,9 @@ const options = { ...loadSettings(), demo: true }
 if (!circuits.some(c => c.id === options.circuit)) options.circuit = circuits[0].id
 const save = () => saveSettings(options)
 const hub = new BluetoothHub({ circumference: () => options.wheel / 1000 })
-const menu = new Menu(document.getElementById('menu'), options, handle, save, hub)
+const library = new Library()
+const menu = new Menu(document.getElementById('menu'), options, handle, save, hub, library)
+const journal = new Journal(document.getElementById('journal'), library, menu)
 const view = document.getElementById('ride')
 const loading = document.getElementById('loading')
 const canvas = document.getElementById('world')
@@ -118,6 +124,8 @@ function openSensors(required = false) {
 
 async function start() {
   if (!loading.hidden || ride) return
+  if (!library.profile) return accountDialog(library, start)
+  const profile = library.profile
   if (!options.demo && !hub.ready) return openSensors(true)
   loading.hidden = false
   exitOnFinish = !inFullscreen()
@@ -127,7 +135,7 @@ async function start() {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     const { RideRenderer } = await import('./world/renderer.js')
     renderer ??= new RideRenderer(canvas, options.quality)
-    ride = new Ride(route, options, options.demo ? new DemoSource() : new SensorSource(hub, options))
+    ride = new Ride(route, { ...options, profile }, options.demo ? new DemoSource() : new SensorSource(hub, options))
     view.hidden = false
     menu.el.hidden = true
     renderer.start(ride)
@@ -159,9 +167,9 @@ function teardown() {
 }
 
 function finish() {
-  const report = { route: ride.route, stats: ride.summary() }
+  const result = ride.recorder.finish(ride)
   teardown()
-  menu.show(-1, report)
+  void journal.finish(result)
 }
 
 function handle(action) {
@@ -172,7 +180,10 @@ function handle(action) {
       if (!options.demo && !hub.ready) openSensors(true)
       break
     case 'sensors': openSensors(); break
+    case 'account': accountDialog(library); break
+    case 'history': void journal.history(); break
     case 'choose':
+      if (!library.profile) return accountDialog(library, () => handle('choose'))
       if (!options.demo && !hub.ready) openSensors(true)
       else menu.show(1)
       break
@@ -219,3 +230,4 @@ if (import.meta.env.PROD && import.meta.env.MODE !== 'portable' && 'serviceWorke
   })
 }
 menu.show(0)
+library.init().catch(() => toast('Connexion à Hometraine indisponible. Mode local actif.'))

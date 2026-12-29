@@ -2,7 +2,7 @@ import { createServer } from 'vite'
 import { chromium } from 'playwright'
 import { existsSync } from 'node:fs'
 
-const prefix = process.env.BASELINE ? '/.local/baseline/src' : '/src'
+const packed = process.env.PACKED === '1'
 const swift = Boolean(process.env.SOFTWARE)
 const frames = Number(process.env.FRAMES || (swift ? 12 : 180))
 const width = Number(process.env.WIDTH || 1280), height = Number(process.env.HEIGHT || 800)
@@ -17,11 +17,11 @@ try {
   page.on('pageerror', console.error)
   page.on('console', m => { if (m.type() === 'error') console.error(m.text()) })
   await page.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' })
-  const info = await page.evaluate(async prefix => {
-    const { RideRenderer } = await import(prefix + '/world/renderer.js')
-    const { circuits } = await import(prefix + '/simulation/circuits.js')
-    const { Ride, DemoSource, updatePose } = await import(prefix + '/simulation/ride.js')
-    const { Hud } = await import(prefix + '/ui/hud.js')
+  const info = await page.evaluate(async () => {
+    const { RideRenderer } = await import('/src/world/renderer.js')
+    const { circuits } = await import('/src/simulation/circuits.js')
+    const { Ride, DemoSource, updatePose } = await import('/src/simulation/ride.js')
+    const { Hud } = await import('/src/ui/hud.js')
     document.querySelector('#menu').hidden = true
     document.querySelector('#ride').hidden = false
     const canvas = document.querySelector('#world')
@@ -34,17 +34,20 @@ try {
       return +a[Math.floor((a.length - 1) * p)].toFixed(2)
     }
     const next = () => new Promise(requestAnimationFrame)
-    window.benchmark = async ({ frames, index, quality, count, weather, light }) => {
+    window.benchmark = async ({ frames, index, quality, count, seconds, packed }) => {
       const t0 = performance.now()
       renderer.setQuality(quality)
       const route = circuits[index]
       const ride = new Ride(route, { body: 75, bike: 9, count, level: 'sport' }, new DemoSource(220))
+      // Avancer l'horloge indépendamment du parcours pour comparer les rendus
+      // au même emplacement, avec ou sans dix vélos visibles.
+      ride.time = seconds
       for (const rider of ride.pack) {
-        rider.distance += 42
+        rider.distance = (packed ? (rider.index == null ? 0 : (rider.index + 1) * 3) : rider.distance) + 42
         rider.speed = 9.5
         updatePose(route, rider, rider.distance, 0)
       }
-      renderer.start(ride, { weather, light })
+      renderer.start(ride)
       const hud = new Hud(document.querySelector('#hud'), ride, true, () => {})
       const start = Math.round(performance.now() - t0)
       const times = [], cpu = [], gpu = [], pending = []
@@ -84,7 +87,8 @@ try {
       renderer.end()
       hud.dispose()
       return {
-        circuit: route.id, quality, count, weather, light, start, calls, triangles,
+        circuit: route.id, quality, count, packed, seconds, weather: ride.climate.description,
+        hour: +ride.climate.hour.toFixed(2), start, calls, triangles,
         fps: +(1000 * frames / times.reduce((a,b) => a + b)).toFixed(1),
         frame95: percentile(times, .95), worst: percentile(times, 1),
         cpu50: percentile(cpu, .5), cpu95: percentile(cpu, .95), cpuMax: percentile(cpu, 1),
@@ -92,14 +96,14 @@ try {
       }
     }
     return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
-  }, prefix)
+  })
   console.log(JSON.stringify({ gpu: info, width, height, frames }))
   const runs = process.argv.slice(2)
   if (!runs.length) runs.push('0','1','2','0,medium,10','1,medium,10','2,medium,10')
   for (const run of runs) {
-    const [index, quality = 'high', count = '4', weather = 'clear', light = 'day'] = run.split(',')
+    const [index, quality = 'high', count = '4', seconds = '0'] = run.split(',')
     const stats = await page.evaluate(opts => window.benchmark(opts), {
-      frames, index: Number(index), quality, count: Number(count), weather, light,
+      frames, index: Number(index), quality, count: Number(count), seconds: Number(seconds), packed,
     })
     console.log(JSON.stringify(stats))
   }

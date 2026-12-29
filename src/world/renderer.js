@@ -12,6 +12,7 @@ import { Atmosphere, paintedTexture } from './sky.js'
 const views = [
   { label: 'Poursuite', height: 1.94, distance: 4.12, offset: -0.85, ahead: 6.4, aim: 0.53, fov: 55 },
   { label: 'Panoramique', height: 3.04, distance: 6.52, offset: 0, ahead: 8.86, aim: 0.29, fov: 56 },
+  { label: 'Profil', height: 1.32, distance: 1.27, offset: -2.95, ahead: .07, aim: .87, fov: 47, side: true },
   { label: 'Roue libre', height: 1.27, distance: 3.09, offset: -1.02, ahead: 4.4, aim: 0.73, fov: 60 },
 ]
 
@@ -102,6 +103,7 @@ export class RideRenderer {
 
   nextView() {
     this.viewIndex = (this.viewIndex + 1) % views.length
+    this.side = this.ride.rider.lane < -.45 ? -1 : 1
     return views[this.viewIndex].label
   }
 
@@ -110,7 +112,9 @@ export class RideRenderer {
     const view = views[this.viewIndex]
     const { camera } = this
     const look = route.at(rider.distance + view.ahead, rider.lane * 0.61)
-    const position = route.at(rider.distance - view.distance, rider.lane + view.offset)
+    const offset = view.side ? view.offset * (this.side ?? 1) : view.offset
+    const position = route.at(rider.distance - view.distance, rider.lane + offset)
+    if (view.side) route.at(rider.distance + view.ahead, rider.lane, look)
     this.location.set(position.x, position.y + view.height, position.z)
     this.focus.set(look.x, look.y + view.aim, look.z)
     // Amortir le changement de direction et le basculement entre caméras,
@@ -141,7 +145,7 @@ export class RideRenderer {
     const { rider, route, time } = this.ride
     this.atmosphere.setSky(this.ride.climate)
     this.landscape.update(rider.distance)
-    this.player.update(rider, dt)
+    this.player.update(rider, dt, time)
     const visibleDistance = Math.min(240, 2.2 / this.scene.fog.density)
     for (const { bot, model, shadow } of this.followers) {
       const meters = gap(rider.distance, bot.distance, route.length)
@@ -154,7 +158,7 @@ export class RideRenderer {
       model.mesh.material.opacity = alpha
       model.mesh.castShadow = meters < 42 && alpha > 0.64
       shadow.visible = meters < 44 && alpha > 0.55
-      model.update(bot, dt)
+      model.update(bot, dt, time)
     }
     this.frameCamera(dt)
     this.atmosphere.update(this.camera, route.at(rider.distance + 9), time)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { circuits } from '../src/simulation/circuits.js'
 import { acceleration } from '../src/simulation/physics.js'
 import { gap, slipstream } from '../src/simulation/peloton.js'
-import { Ride, DemoSource, TICK, WHEEL_RADIUS } from '../src/simulation/ride.js'
+import { Ride, DemoSource, TICK, WHEEL_RADIUS, updatePose } from '../src/simulation/ride.js'
 import { TAU, mod } from '../src/math.js'
 import { duration, number } from '../src/ui/format.js'
 
@@ -101,10 +101,26 @@ test('résultats indépendants de la fréquence de rendu', () => {
 })
 
 for (const route of circuits) {
+  test(route.name + ' · les dix autres cyclistes démarrent en mouvement sur toute la boucle', () => {
+    const { bots } = new Ride(route, { ...options, count: 10 }, new DemoSource())
+    const segments = bots.map((bot, i) => (bots[(i + 1) % bots.length].distance - bot.distance + route.length) % route.length)
+    assert.ok(segments.every(d => d > .06 * route.length && d < .14 * route.length))
+    assert.ok(bots.every(bot => bot.speed > 0 && bot.distance < route.length))
+    assert.equal(bots[0].distance, 43)
+  })
+
   test(route.name + ' · dix cyclistes, insertions, dépassements et passage de la ligne', () => {
     const demo = new DemoSource()
     const ride = new Ride(route, { ...options, count: 10 }, demo)
     assert.equal(new Set(ride.bots.map(bot => bot.jersey)).size, 10)
+    // Rassembler temporairement les vélos de part et d'autre de la ligne pour
+    // éprouver les changements de file sans attendre de rattraper tout le monde.
+    const positions = [0, 5.8, 7.6, 11.4, 15.7, 18.1, -3.6, -6.9, 22.2, 24.7, -9.3]
+    ride.pack.forEach((r, i) => {
+      r.distance = positions[i]
+      r.speed = 0
+      updatePose(route, r, r.distance, 0)
+    })
     let changed = false, drafting = false
     const initial = ride.pack.map(r => r.lane)
     for (let step = 0; step < 60 * 90; step++) {

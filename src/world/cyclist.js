@@ -3,26 +3,35 @@ import {
   SkinnedMesh, Sphere, Vector3,
 } from 'three'
 import { clamp, damp } from '../math.js'
-import { Batch, add, lerp, mul, normalize, sub, tint, up, yaw } from './geometry.js'
-import { BB, CRANK, FRONT, GRIP, REAR, SIGNS, buildBike, buildPedals, buildWheel } from './bicycle.js'
+import { Batch, add, lerp, tint, yaw } from './geometry.js'
+import { RiderPose, THIGH as thigh, SHIN as shin, HUMERUS, FOREARM } from './pose.js'
+import { BB, FRONT, REAR, SIGNS, buildBike, buildPedals, buildWheel } from './bicycle.js'
 
 const bib = 0x18202d, seam = 0x2d3749, white = 0xf6faff, black = 0x11151e
-const thigh = 0.437, shin = 0.431
 const helmet = 0x1f2733
 
 export const PLAYER_KIT = { jersey: 0xddff19, stripe: 0x17222f, skin: 0xd6956a, helmet }
 
 function buildHead(b, kit, detail) {
   const { skin } = kit
-  const head = [0, 0.473, -0.588]
-  b.tube([0, 0.309, -0.413], head, 0.076, skin, 10, 0.066)
+  const head = [0, 0, 0]
+  b.loft([0, -.119, -.044], [0, .061, .001], [
+    [0, .045, .046], [.25, .073, .067], [.54, .086, .088], [1, .068, .063],
+  ], skin, 12)
   b.oval(head, [0.087, 0.118, 0.099], skin, 12, 8)
-  b.oval(add(head, [0, 0.028, 0.026]), [0.091, 0.098, 0.09], 0x382c29, 12)
+  b.oval(add(head, [0, 0.028, 0.026]), [0.089, 0.093, 0.083], 0x382c29, 12)
   b.oval(add(head, [0, 0.014, -0.059]), [0.095, 0.036, 0.056], 0x162940, 12)
   b.oval(add(head, [0, -0.02, -0.097]), [0.017, 0.026, 0.022], skin, 8)
   for (const s of SIGNS) {
     b.oval(add(head, [s * 0.087, -0.01, 0.005]), [0.013, 0.029, 0.021], skin, 7)
     b.tube(add(head, [s * 0.09, 0.03, 0.04]), add(head, [s * 0.066, -0.094, -0.02]), 0.005, black)
+  }
+  if (detail) {
+    b.tube([-.026, -.048, -.099], [.026, -.048, -.099], .0038, 0x8c493c, 6)
+    for (const sign of SIGNS) {
+      b.tube([.091*sign, .019, -.043], [.092*sign, .009, .034], .005, kit.jersey, 6)
+      b.oval([sign*.046, .016, -.095], [.04, .023, .017], 0x26718a, 8)
+    }
   }
   const cap = add(head, [0, 0.067, 0.019])
   b.oval(cap, [0.108, 0.085, 0.151], black, 14)
@@ -46,13 +55,13 @@ function buildHead(b, kit, detail) {
 function buildUpperBody(b, kit, detail) {
   const { jersey, stripe, skin } = kit
   const torso = [0, 0.028, -0.014], neck = [0, 0.374, -0.476]
-  b.oval([0, 0.018, 0.016], [0.173, 0.13, 0.146], bib, 16, 10)
+  b.tube([0, .316, -.42], [0, .454, -.562], .073, skin, 12, .057)
   b.loft(torso, neck, [
     [0.007, 0.156, 0.117, bib], [0.081, 0.163, 0.14, seam], [0.095, 0.159, 0.138, tint(jersey, 0.55)],
-    [0.13, 0.155, 0.138], [0.29, 0.145, 0.126], [0.42, 0.148, 0.119],
-    [0.62, 0.178, 0.137], [0.78, 0.2, 0.138], [0.89, 0.209, 0.118],
+    [0.13, .155, .138], [.22, .146, .129], [.29, .145, .126], [.42, .15, .12],
+    [.60, .176, .136], [.75, .199, .139], [.83, .206, .134], [.91, .195, .115],
     [0.96, 0.179, 0.094], [1.035, 0.074, 0.07],
-  ], jersey, detail ? 20 : 12)
+  ], jersey, detail ? 28 : 12)
   b.tube(lerp(torso, neck, 1.008), lerp(torso, neck, 1.056), 0.084, stripe, 14, 0.08)
   // Trois poches et monogramme sur le dos du maillot.
   const back = (x, t, depth) => add(lerp(torso, neck, t), [x, 0.8 * depth, 0.6 * depth])
@@ -67,29 +76,76 @@ function buildUpperBody(b, kit, detail) {
         back(x + 0.037, 0.351, 0.137 - size), back(x - 0.037, 0.351, 0.137 - size),
         tint(jersey, 0.51))
     }
+    // Coutures obliques et empiècements sous les épaules.
+    for (const s of SIGNS) {
+      const strip = (x, t, z) => back(s * x, t, z)
+      for (let k = 0; k < 2; k++) {
+        const d = k * .023
+        b.quad(strip(.115, .49 + d, .093), strip(.135, .48 + d, .075),
+          strip(.187, .79 + d, .045), strip(.172, .79 + d, .076), tint(jersey, .59 + .14 * k))
+      }
+    }
     for (const dir of SIGNS) {
-      const v = (s, t) => back(dir * s, t, 0.143)
+      const v = (s, t) => back(dir * s, t, .142 - s * s * 1.53)
       b.quad(v(0, 0.513), v(0.021, 0.513), v(0.084, 0.742), v(0.047, 0.742), stripe)
     }
     b.quad(back(0.058, 0.584, 0.141), back(0.086, 0.584, 0.141),
       back(0.126, 0.74, 0.127), back(0.099, 0.74, 0.131), stripe)
   }
-  for (const s of SIGNS) {
-    const shoulder = [s * 0.192, 0.327, -0.412]
-    const elbow = [s * 0.259, 0.075, -0.406]
-    const hand = [s * GRIP[0], GRIP[1] - 1.026, GRIP[2] - 0.173]
-    b.oval(shoulder, [0.078, 0.081, 0.091], jersey, 11)
-    b.loft(shoulder, elbow, [
-      [0, 0.078, 0.084], [0.36, 0.063, 0.065], [0.52, 0.059, 0.062],
-      [0.53, 0.059, 0.062, stripe], [0.645, 0.057, 0.059, stripe],
-      [0.66, 0.055, 0.059], [0.71, 0.055, 0.058],
-      [0.716, 0.051, 0.055, skin], [1, 0.042, 0.045, skin],
-    ], jersey)
-    b.oval(elbow, [0.043, 0.045, 0.046], skin)
-    b.loft(elbow, hand, [[0, 0.042], [0.22, 0.046], [0.83, 0.027], [1, 0.026]], skin)
-    b.oval(hand, [0.036, 0.042, 0.057], black, 8)
+}
+
+function buildArm(b, kit, detail, sign) {
+  const { skin, jersey, stripe } = kit
+  const sides = detail ? 14 : 8
+  const origin = [0, 0, 0]
+  b.joint = sign < 0 ? 12 : 15
+  b.oval(origin, [.071, .079, .077], jersey, sides)
+  b.loft(origin, [0, HUMERUS, 0], [
+    [0, .071, .078], [.17, .071, .076], [.4, .061, .066], [.53, .058, .061],
+    [.534, .058, .061, stripe], [.609, .056, .059, stripe],
+    [.613, .056, .059], [.671, .055, .058], [.674, .051, .054, tint(skin,.7)],
+    [.74, .049, .053, skin], [.94, .039, .041, skin], [1, .038, .04, skin],
+  ], jersey, sides)
+  b.joint++
+  b.oval(origin, [.039, .042, .042], skin, sides, 5)
+  b.loft(origin, [0, FOREARM, 0], [
+    [0, .038], [.147, .045, .046], [.29, .042, .044], [.49, .034, .038],
+    [.72, .024, .031], [.8, .024, .027], [.92, .026, .026], [1, .028],
+  ], skin, sides)
+  if (detail && sign < 0) {
+    b.tube([0,.222,0], [0,.246,0], .033, black, 12)
+    b.oval([-.028,.235,0], [.008,.018,.018], 0x466176, 12)
   }
-  buildHead(b, kit, detail)
+  b.joint++
+  b.oval(origin, [.036, .037, .054], black, 10)
+  b.oval([-.025 * sign, -.016, -.013], [.019,.013,.028], skin, 7)
+  if (detail) {
+    for (let i = 0; i < 4; i++) {
+      b.oval([sign * .013,-.024,-.033 + i*.019], [.021,.014,.0095], tint(skin,.82), 7, 4)
+    }
+    b.tube([sign * .026,.021,-.021], [sign * .024,.022,.015], .004, jersey, 6)
+  }
+}
+
+function buildBottle(b, kit) {
+  b.loft([0,-.129,0], [0,.112,0], [
+    [0,.03], [.026,.036], [.16,.036], [.17,.037,.037,kit.jersey], [.39,.037,.037,kit.jersey],
+    [.4,.036], [.65,.036], [.7,.03], [.75,.029], [.8,.036], [.86,.036],
+    [.87,.037,.037,black], [.91,.035,.035,black], [.94,.012,.012,black], [1,.009,.009,black],
+  ], white, 16)
+}
+
+function buildPelvis(b, detail, kit) {
+  b.loft([0,-.074,.003], [0,.116,.007], [
+    [0,.107,.079], [.15,.14,.123], [.36,.161,.14], [.6,.164,.136],
+    [.83,.157,.109], [1,.139,.071],
+  ], bib, detail ? 22 : 12)
+  if (!detail) return
+  for (const sign of SIGNS) {
+    b.oval([sign*.068, -.009, .035], [.09,.087,.105], bib, 14, 8)
+    b.tube([sign*.131,.061,.092], [sign*.08,.085,.118], .003, seam, 6)
+    b.tube([sign*.13,.018,.122], [sign*.101,.024,.151], .003, tint(kit.jersey,.77), 6)
+  }
 }
 
 function buildLeg(b, kind, kit, detail) {
@@ -97,9 +153,9 @@ function buildLeg(b, kind, kit, detail) {
   const origin = [0, 0, 0]
   if (kind === 'thigh') {
     b.loft(origin, [0, thigh, 0], [
-      [-0.08, 0.083, 0.08], [0.06, 0.095, 0.116], [0.31, 0.088, 0.101],
+      [-.09, .071, .078], [.06, .089, .111], [.2, .088, .111], [.31, .083, .102],
       [0.556, 0.072, 0.083], [0.57, 0.071, 0.082, seam], [0.652, 0.069, 0.076, seam],
-      [0.67, 0.069, 0.074, bib], [0.676, 0.066, 0.071, skin], [0.82, 0.05, 0.059, skin],
+      [0.67, 0.069, 0.074, bib], [0.676, 0.066, 0.071, skin], [.757, .062, .069, tint(skin, .85)], [.84, .052, .061, skin],
       [0.95, 0.048, 0.054, skin], [1.035, 0.039, 0.04, skin],
     ], bib, detail ? 14 : 9)
   } else if (kind === 'shin') {
@@ -118,29 +174,16 @@ function buildLeg(b, kind, kit, detail) {
     b.oval([0, 0.006, 0.034], [0.046, 0.011, 0.134], bib, 10)
     b.box([0, 0.034, 0.172], 0.033, 0.013, 0.005, jersey)
     b.box([0, -0.009, 0], 0.064, 0.014, 0.055, black)
+    if (detail) {
+      for (const sign of SIGNS) {
+        b.tube([sign * .035, .037, .132], [sign * .04, .023, .016], .004, seam, 5)
+        for (const z of [.054, .016]) b.oval([sign * .037, .052, z], [.007, .01, .01], black, 6)
+      }
+    }
   }
 }
 
-function poseLeg(leg, sign, phase, hip) {
-  const pedal = [sign * 0.1, BB[1] + sign * CRANK * Math.cos(phase), BB[2] - sign * CRANK * Math.sin(phase)]
-  const footAngle = -0.19 + sign * 0.18 * Math.sin(phase + 0.58)
-  const c = Math.cos(footAngle), s = Math.sin(footAngle)
-  const ankleY = pedal[1] + 0.07 * c - 0.115 * s
-  const ankleZ = pedal[2] + 0.115 * c + 0.07 * s
-  // Cinématique inverse dans le plan sagittal, genou orienté vers l'avant.
-  const dy = ankleY - hip[1], dz = ankleZ - hip[2]
-  const distance = Math.hypot(dy, dz)
-  const side = (thigh ** 2 - shin ** 2 + distance ** 2) / (2 * distance)
-  const bend = Math.sqrt(Math.max(0, thigh ** 2 - side ** 2))
-  const kneeY = hip[1] + (dy * side - dz * bend) / distance
-  const kneeZ = hip[2] + (dz * side + dy * bend) / distance
-  leg.thigh.position.set(sign * 0.1, hip[1], hip[2])
-  leg.thigh.rotation.x = Math.atan2(kneeZ - hip[2], kneeY - hip[1])
-  leg.shin.position.set(sign * 0.1, kneeY, kneeZ)
-  leg.shin.rotation.x = Math.atan2(ankleZ - kneeZ, ankleY - kneeY)
-  leg.shoe.position.fromArray(pedal)
-  leg.shoe.rotation.x = footAngle
-}
+
 
 export function cyclistGeometry(kit, detail = true) {
   const b = new Batch({ skin: true })
@@ -160,13 +203,20 @@ export function cyclistGeometry(kit, detail = true) {
       buildLeg(b, part, kit, detail)
     }
   }
+  b.joint = 11
+  buildHead(b, kit, detail)
+  for (const sign of SIGNS) buildArm(b, kit, detail, sign)
+  b.joint = 18
+  if (detail) buildBottle(b, kit)
+  b.joint = 19
+  buildPelvis(b, detail, kit)
   return b.geometry()
 }
 
 export class Cyclist {
   constructor(kit = PLAYER_KIT, detail = true) {
     this.root = new Group()
-    const bones = Array.from({ length: 11 }, () => new Bone())
+    const bones = Array.from({ length: 20 }, () => new Bone())
     this.mesh = new SkinnedMesh(cyclistGeometry(kit, detail), new MeshStandardMaterial({
       vertexColors: true, roughness: 0.78, side: DoubleSide,
     }))
@@ -182,30 +232,21 @@ export class Cyclist {
     this.wheels[1].position.fromArray(REAR)
     this.crank = bones[3]
     this.crank.position.fromArray(BB)
-    this.torso = bones[4]
-    this.legs = [5, 8].map(i => ({ thigh: bones[i], shin: bones[i + 1], shoe: bones[i + 2] }))
+    this.pose = new RiderPose(bones, detail)
     this.lean = 0
   }
 
-  update(rider, dt) {
-    const { road, crank, wheel, speed, cadence } = rider
+  update(rider, dt, time = 0) {
+    const { road, crank, wheel, speed } = rider
     this.root.position.set(road.x, road.y + 0.009, road.z)
     this.root.rotation.set(Math.atan(road.grade / 100), yaw(road), 0, 'YXZ')
     const steer = Math.atan2(rider.sideSpeed ?? 0, Math.max(speed, 4))
     this.root.rotation.y -= steer
     const angle = Math.atan(speed ** 2 * road.curve / 9.81) + 0.36 * steer
     this.lean = damp(this.lean, clamp(angle, -0.38, 0.38), 5, dt)
-    const effort = clamp(cadence / 80, 0, 1.1)
-    this.mesh.rotation.z = -this.lean + 0.014 * Math.sin(crank) * effort
+    this.mesh.rotation.z = -this.lean + this.pose.update(rider, dt, time, this.lean)
     for (const bone of this.wheels) bone.rotation.x = -wheel
     this.crank.rotation.x = -crank
-    const hip = [0, 1.026 + Math.cos(crank * 2) * 0.004 * effort, 0.173]
-    this.torso.position.fromArray(hip)
-    this.torso.rotation.z = -this.lean * 0.44 - 0.041 * Math.sin(crank + 0.2) * effort
-    this.torso.rotation.y = -0.021 * Math.cos(crank) * effort
-    this.torso.rotation.x = 0.008 * Math.cos(crank * 2 + 0.5) * effort
-    poseLeg(this.legs[0], -1, crank, hip)
-    poseLeg(this.legs[1], 1, crank, hip)
   }
 
   dispose() {

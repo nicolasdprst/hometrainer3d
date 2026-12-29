@@ -1,6 +1,6 @@
 import {
-  Activity, ArrowLeft, ArrowRight, Bike, Bluetooth, BluetoothConnected, Camera,
-  Check, ChevronRight, Cloud, CloudFog, CloudRain, CloudSun, Flag, Gamepad2,
+  Activity, ArrowLeft, ArrowRight, Bike, CalendarDays, ChartNoAxesCombined, Clock3, Download, Flame, History, Home, Pencil, Trash2, Trophy, UserRoundPlus, Bluetooth, BluetoothConnected, Camera,
+  Check, ChevronRight, Cloud, CloudFog, CloudRain, CloudOff, CloudCheck, Flag, Gamepad2,
   Gauge, Heart, LogOut, Maximize, Minus, MoonStar, Mountain,
   MountainSnow, Pause, Play, Plus, RefreshCw, Route, Settings, Snowflake,
   Sun, Sunrise, Sunset, Timer, Trees, TrendingUp, UserRound, UsersRound, Waves, Wind, X, Zap,
@@ -8,8 +8,8 @@ import {
 } from 'lucide'
 
 const icons = {
-  Activity, ArrowLeft, ArrowRight, Bike, Bluetooth, BluetoothConnected, Camera,
-  Check, ChevronRight, Cloud, CloudFog, CloudRain, CloudSun, Flag, Gamepad2,
+  Activity, ArrowLeft, ArrowRight, Bike, CalendarDays, ChartNoAxesCombined, Clock3, Download, Flame, History, Home, Pencil, Trash2, Trophy, UserRoundPlus, Bluetooth, BluetoothConnected, Camera,
+  Check, ChevronRight, Cloud, CloudFog, CloudRain, CloudOff, CloudCheck, Flag, Gamepad2,
   Gauge, Heart, LogOut, Maximize, Minus, MoonStar, Mountain,
   MountainSnow, Pause, Play, Plus, RefreshCw, Route, Settings, Snowflake,
   Sun, Sunrise, Sunset, Timer, Trees, TrendingUp, UserRound, UsersRound, Waves, Wind, X, Zap, Minimize,
