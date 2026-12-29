@@ -86,14 +86,14 @@ function handlebar(b, sign) {
   b.tube(add(hood, [0, 0.02, -0.032]), add(hood, [0, -0.089, -0.063]), 0.008, carbon, 6)
 }
 
-export function buildBike(b, detail, trim) {
+export function buildBike(b, detail, trim, frame = carbon) {
   // Tubes profilés : section aplatie, comme un cadre aéro.
-  const aero = (a, z, w, d, w2 = w, d2 = d) => b.loft(a, z, [[0, w, d], [1, w2, d2]], carbon, 8)
+  const aero = (a, z, w, d, w2 = w, d2 = d) => b.loft(a, z, [[0, w, d], [1, w2, d2]], frame, 8)
   aero(BB, fork, 0.027, 0.052, 0.022, 0.038)
   aero(BB, topSeat, 0.019, 0.038)
   b.tube(topSeat, saddle, 0.019, black)
   aero(topSeat, headset, 0.019, 0.025, 0.022, 0.032)
-  b.tube(fork, headset, 0.036, carbon)
+  b.tube(fork, headset, 0.036, frame)
   b.tube(headset, [0, 0.95, -0.36], 0.018, black)
   b.tube([0, 0.94, -0.36], [0, 0.954, -0.469], 0.018, carbon)
   b.tube([-0.061, ...BB.slice(1)], [0.061, ...BB.slice(1)], 0.039, black)
@@ -101,9 +101,9 @@ export function buildBike(b, detail, trim) {
   b.tube([0, 0.974, 0.24], [0, 0.976, 0.075], 0.027, black, 7, 0.015)
   for (const s of SIGNS) {
     const rear = add(REAR, [0.061 * s, 0, 0])
-    b.tube(rear, add(BB, [0.031 * s, 0, 0]), 0.012, carbon, 7, 0.023)
-    b.tube(rear, add(lerp(BB, topSeat, 0.79), [0.02 * s, 0, 0]), 0.012, carbon, 7, 0.011)
-    b.tube(add(FRONT, [0.049 * s, 0, 0]), add(fork, [0.014 * s, 0, 0]), 0.012, carbon, 7, 0.022)
+    b.tube(rear, add(BB, [0.031 * s, 0, 0]), 0.012, frame, 7, 0.023)
+    b.tube(rear, add(lerp(BB, topSeat, 0.79), [0.02 * s, 0, 0]), 0.012, frame, 7, 0.011)
+    b.tube(add(FRONT, [0.049 * s, 0, 0]), add(fork, [0.014 * s, 0, 0]), 0.012, frame, 7, 0.022)
     handlebar(b, s)
   }
   b.box([0, 0.915, 0.254], 0.036, 0.046, 0.025, carbon)

@@ -9,6 +9,8 @@ import { BB, FRONT, REAR, SIGNS, buildBike, buildPedals, buildWheel } from './bi
 
 const bib = 0x18202d, seam = 0x2d3749, white = 0xf6faff, black = 0x11151e
 const helmet = 0x1f2733
+// Valeurs par défaut des pièces que le peloton ne précise pas.
+const BASE = { bib, shoes: white, shell: black }
 
 export const PLAYER_KIT = { jersey: 0xddff19, stripe: 0x17222f, skin: 0xd6956a, helmet }
 
@@ -36,7 +38,7 @@ function buildHead(b, kit, detail) {
     }
   }
   const cap = add(head, [0, 0.067, 0.019])
-  b.oval(cap, [0.108, 0.085, 0.151], black, 14)
+  b.oval(cap, [0.108, 0.085, 0.151], kit.shell, 14)
   const amount = detail ? 3 : 2
   for (let i = -amount; i <= amount; i++) {
     const k = i / amount
@@ -55,7 +57,7 @@ function buildHead(b, kit, detail) {
 }
 
 function buildUpperBody(b, kit, detail) {
-  const { jersey, stripe, skin } = kit
+  const { jersey, stripe, skin, bib } = kit
   const torso = [0, 0.028, -0.014], neck = [0, 0.374, -0.476]
   b.tube([0, .316, -.42], [0, .454, -.562], .073, skin, 12, .057)
   b.loft(torso, neck, [
@@ -148,6 +150,7 @@ function buildBottle(b, kit) {
 }
 
 function buildPelvis(b, detail, kit) {
+  const { bib } = kit
   b.loft([0,-.074,.003], [0,.116,.007], [
     [0,.107,.079], [.15,.14,.123], [.36,.161,.14], [.6,.164,.136],
     [.83,.157,.109], [1,.139,.071],
@@ -161,12 +164,12 @@ function buildPelvis(b, detail, kit) {
 }
 
 function buildLeg(b, kind, kit, detail) {
-  const { skin, jersey } = kit
+  const { skin, jersey, bib, shoes } = kit
   const origin = [0, 0, 0]
   if (kind === 'thigh') {
     b.loft(origin, [0, thigh, 0], [
       [-.09, .071, .078], [.06, .089, .111], [.2, .088, .111], [.31, .083, .102],
-      [0.556, 0.072, 0.083], [0.57, 0.071, 0.082, seam], [0.652, 0.069, 0.076, seam],
+      [0.556, 0.072, 0.083], [0.57, 0.071, 0.082, tint(bib, 1.6)], [0.652, 0.069, 0.076, tint(bib, 1.6)],
       [0.67, 0.069, 0.074, bib], [0.676, 0.066, 0.071, skin], [.757, .062, .069, tint(skin, .85)], [.84, .052, .061, skin],
       [0.95, 0.048, 0.054, skin], [1.035, 0.039, 0.04, skin],
     ], bib, detail ? 14 : 9)
@@ -188,7 +191,7 @@ function buildLeg(b, kind, kit, detail) {
   } else {
     b.loft([0, 0.032, 0.173], [0, 0.029, -0.101],
       [[0, 0.023, 0.02], [0.09, 0.037, 0.038], [0.24, 0.038, 0.047], [0.51, 0.039, 0.04],
-        [0.74, 0.046, 0.03], [0.91, 0.041, 0.024], [1, 0.017, 0.008]], white)
+        [0.74, 0.046, 0.03], [0.91, 0.041, 0.024], [1, 0.017, 0.008]], shoes)
     b.oval([0, 0.006, 0.034], [0.046, 0.011, 0.134], bib, 10)
     b.box([0, 0.034, 0.172], 0.033, 0.013, 0.005, jersey)
     b.box([0, -0.009, 0], 0.064, 0.014, 0.055, black)
@@ -205,12 +208,14 @@ function buildLeg(b, kind, kit, detail) {
 
 export function cyclistGeometry(kit, detail = true) {
   const b = new Batch({ skin: true })
+  kit = { ...BASE, ...kit }
+  const trim = kit.trim ?? kit.jersey
   b.joint = 0
-  buildBike(b, detail, kit.jersey)
+  buildBike(b, detail, trim, kit.frame)
   b.joint = 1
-  buildWheel(b, detail, kit.jersey)
+  buildWheel(b, detail, trim)
   b.joint = 2
-  buildWheel(b, detail, kit.jersey)
+  buildWheel(b, detail, trim)
   b.joint = 3
   buildPedals(b, detail)
   b.joint = 4

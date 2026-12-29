@@ -23,13 +23,6 @@ main section { width: 100%; max-width: 44rem; margin: auto; padding: var(--gap) 
 [data-stage="0"] {
   grid-template-columns: max(42%, 440px) 1fr;
 }
-[data-stage="0"]::after {
-  content: '';
-  grid-column: 2;
-  grid-row: 1/3;
-  background: url('/art/riviera.webp') 84% center / cover;
-  filter: saturate(.68) sepia(.12);
-}
 [data-stage="0"] header { border: none; padding-bottom: 0; }
 [data-stage="0"] main { display: flex; padding-bottom: 5dvh; }
 h1 { margin-bottom: calc(var(--gap) * 1.45); }
@@ -111,7 +104,6 @@ figcaption { font: 700 1.3rem var(--display); padding: 1rem var(--gutter); backg
   .user-tag { width: 44px; }
   .user-tag span, nav button:last-child { display: none; }
   nav { gap: 1rem; }
-  [data-stage="0"]::after { flex: none; height: clamp(145px, 27dvh, 320px); background-position: 70% 53%; }
   #menu main { display: block; order: 2; padding-bottom: env(safe-area-inset-bottom); }
   main section { padding-block: 1.4rem; }
   .item, .weight { min-height: 62px; }
@@ -154,4 +146,22 @@ figcaption { font: 700 1.3rem var(--display); padding: 1rem var(--gutter); backg
 @media (hover: hover) {
   .training-filters button:hover { color: var(--ivory); }
   .workout-card:hover { background: #1d3835; }
+}
+
+.wardrobe {
+  grid-column: 2; grid-row: 1 / 3; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column;
+  background: url('/art/riviera.webp') 84% center / cover;
+}
+.wardrobe.live { background: radial-gradient(ellipse at 50% 40%, #47665f, var(--forest) 80%); }
+.wardrobe canvas { flex: 1; min-height: 0; width: 100%; touch-action: pan-y; cursor: grab; }
+.wardrobe-panel { background: var(--forest); padding: .5rem var(--gutter) 1rem; }
+.slots, .choices { display: flex; gap: .4rem; overflow-x: auto; padding: 3px; }
+.slots button, .choices button { min-height: 44px; padding-inline: .8rem; flex: none; }
+.slots [aria-pressed=true] { border-bottom: 3px solid var(--apricot); }
+.choices button { display: flex; align-items: center; gap: .5rem; border: 1px solid var(--moss); border-radius: 4px; }
+.choices [aria-pressed=true] { border-color: var(--apricot); background: var(--pine); }
+.choices i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #fff6; }
+@media (max-width: 760px) {
+  .wardrobe { flex: none; height: clamp(340px, 55dvh, 520px); }
 }

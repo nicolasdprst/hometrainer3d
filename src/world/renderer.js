@@ -5,6 +5,8 @@ import {
 import { gap } from '../simulation/peloton.js'
 import { clamp, damp } from '../math.js'
 import { Cyclist } from './cyclist.js'
+import { resolveKit } from '../customization/catalog.js'
+import { loadLook } from '../customization/inventory.js'
 import { finishMaterial } from './finish.js'
 import { Landscape } from './landscape.js'
 import { Runners } from './runners.js'
@@ -79,7 +81,7 @@ export class RideRenderer {
     for (const [kind, mat] of Object.entries(this.landscape.materials)) finishMaterial(mat, kind, uniforms)
     this.runners = new Runners(this.scene, ride.route)
     finishMaterial(this.runners.material, 'runner', uniforms)
-    this.player = new Cyclist()
+    this.player = new Cyclist(resolveKit(loadLook()))
     finishMaterial(this.player.mesh.material, 'cyclist', uniforms)
     this.followers = []
     this.createFollower = bot => {

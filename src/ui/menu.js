@@ -2,6 +2,7 @@ import { icon, logo } from './icons.js'
 import { escape, number } from './format.js'
 import { profile } from './charts.js'
 import { inFullscreen } from '../platform.js'
+import { mountWardrobe } from './wardrobe.js'
 import { circuits } from '../simulation/circuits.js'
 import { WORKOUT_CATEGORIES, WORKOUTS, workoutById, workoutProfileSvg } from '../simulation/workouts.js'
 
@@ -160,6 +161,8 @@ export class Menu {
     this.el.dataset.stage = step
     this.el.innerHTML = `${header(step)}<main>${scene}${html}</main>`
     this.el.scrollTop = 0
+    this.unmountWardrobe?.()
+    this.unmountWardrobe = step === 0 ? mountWardrobe(this.el) : null
     this.refreshSensors()
     this.updateAccount()
     for (const input of this.el.querySelectorAll('[data-weight]')) {
