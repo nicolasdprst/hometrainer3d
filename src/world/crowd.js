@@ -25,6 +25,7 @@ const shirts = [0xc8323c, 0xe8b948, 0x1f6f99, 0x2f8a6c, 0xe9e7e0, 0xd9712b, 0x6b
 const pants = [0x22304a, 0x3b3f46, 0x6b5b45, 0x2f4858, 0x8a8f98, 0xb3a58a]
 const skins = [0xf1ba8c, 0xe0a57c, 0xba7750, 0x955932, 0x704328]
 const hairs = [0x2b1d16, 0x5a3a22, 0xc9a25d, 0x17181c, 0xb8b8b8, 0x8a4a2a]
+const shoes = [0x1b1e23, 0xe8e5dc, 0xc8323c, 0x2d5f91]
 
 // Parkings des véhicules : juste avant chaque zone de foule.
 export function inParking(route, s) {
@@ -53,33 +54,42 @@ function spectator(b, motion, rand, p, side, lateral, ground) {
 
   b.tier = 0
   const stride = 0.08 + rand() * 0.07
+  const shoe = pick(shoes, rand)
   for (const s of [-1, 1]) {
-    b.tube(at(s * stride, 0), at(s * 0.085, 0.47), 0.05 * k, shorts ? skin : trousers, 4, 0.064 * k)
+    b.box(at(s * stride, 0.04, 0.03), 0.095 * k, 0.08 * k, 0.19 * k, shoe, yaw(p))
+    b.tube(at(s * stride, 0.06), at(s * 0.085, 0.47), 0.05 * k, shorts ? skin : trousers, 4, 0.064 * k)
     b.tube(at(s * 0.085, 0.45), at(s * 0.085, 0.9), 0.066 * k, trousers, 4, 0.09 * k)
   }
   const upper = next()
   // Hanches, taille, poitrine, épaules arrondies : section elliptique.
   const r = v => v * k * wide
+  const stripe = rand() < 0.28 ? pick(shirts, rand) : shirt
   b.loft(at(0, 0.84), at(0, 1.52), [
-    [0, r(0.15), r(0.11), trousers], [0.14, r(0.165), r(0.12), shirt], [0.38, r(0.135), r(0.095)],
-    [0.68, r(0.19), r(0.125)], [0.86, r(0.2), r(0.11)], [1, r(0.07), r(0.06)],
+    [0, r(0.15), r(0.11), trousers], [0.14, r(0.165), r(0.12), shirt], [0.38, r(0.135), r(0.095), stripe],
+    [0.68, r(0.19), r(0.125), shirt], [0.86, r(0.2), r(0.11)], [1, r(0.07), r(0.06)],
   ], shirt, 6)
   b.tube(at(0, 1.49), at(0, 1.58), 0.045 * k, skin, 6)
   b.loft(at(0, 1.55), at(0, 1.81), [
     [0, 0.045 * k], [0.25, 0.092 * k], [0.6, 0.108 * k], [0.86, 0.085 * k], [1, 0.025 * k],
   ], skin, 6)
+  if (rand() < 0.35) {
+    b.box(at(0, 1.71, 0.095), 0.13 * k, 0.036 * k, 0.03 * k, 0x16191e, yaw(p))
+  }
   move(b, motion, upper, 0, hop, 0, phase)
 
   b.tier = 1
-  const cap = rand() < 0.3
+  const cap = rand() < 0.34
+  const capColor = pick(shirts, rand)
   let from = next()
   b.loft(at(0, 1.72, -0.012), at(0, 1.835, -0.012), [
     [0, 0.112 * k], [0.55, 0.098 * k], [1, 0.03 * k],
-  ], cap ? pick(shirts, rand) : hair, 6)
-  if (cap) b.box(at(0, 1.73, 0.13), 0.11 * k, 0.015, 0.14 * k, shirt, yaw(p))
+  ], cap ? capColor : hair, 6)
+  if (cap) b.box(at(0, 1.73, 0.13), 0.11 * k, 0.016, 0.14 * k, capColor, yaw(p))
   else if (rand() < 0.4) b.tube(at(0, 1.74, -0.08), at(0, 1.52, -0.11), 0.075 * k, hair, 6, 0.04)
   move(b, motion, from, 0, hop, 0, phase)
 
+  const miniFlag = pose === 'wave' && rand() < 0.45
+  const miniColors = miniFlag ? pick(flags, rand) : null
   for (const s of [-1, 1]) {
     // [le long de la route, hauteur, vers la chaussée] du coude puis de la main.
     let elbow = [0.29, 1.12, 0], hand = [0.27, 0.84, 0.04], swing = [0, 0, 0]
@@ -100,6 +110,11 @@ function spectator(b, motion, rand, p, side, lateral, ground) {
     for (let v = from + 4; v < next(); v++) motion[v] = [...move1, phase]
     from = next()
     b.box(h, 0.055 * k, 0.085 * k, 0.055 * k, skin, yaw(p))
+    if (miniFlag && s === 1) {
+      b.tube(h, at(hand[0], hand[1] + 0.56, hand[2]), 0.012 * k, 0xd8dce2, 4)
+      b.box(at(hand[0] + 0.14, hand[1] + 0.44, hand[2]), 0.28 * k, 0.2 * k, 0.018, miniColors[0], yaw(p))
+      b.box(at(hand[0] + 0.28, hand[1] + 0.44, hand[2]), 0.14 * k, 0.2 * k, 0.018, miniColors[2], yaw(p))
+    }
     move(b, motion, from, ...move1, phase)
   }
   if (pose === 'photo') {
@@ -119,20 +134,35 @@ function spectator(b, motion, rand, p, side, lateral, ground) {
 }
 
 const flags = [[0x0055a4, 0xf4f4f4, 0xef4135], [0x111111, 0xfdda24, 0xef3340], [0x009246, 0xf4f4f4, 0xce2b37],
-  [0xae1c28, 0xf4f4f4, 0x21468b], [0xf4c300, 0xd5212e, 0xf4c300]]
+  [0xae1c28, 0xf4f4f4, 0x21468b], [0xf4c300, 0xd5212e, 0xf4c300], [0xf7d038, 0xe84135, 0xf7d038],
+  [0x1a1c20, 0xf4f4f4, 0x1a1c20]]
 
 function bigFlag(b, motion, rand, p, side, lateral, ground) {
   const at = (along, h) => point(p, side * lateral, ground + h, along)
-  const top = 4.4 + rand() * 1.8, colors = pick(flags, rand), phase = 0.01 + rand() * TAU
-  b.tube(at(0, 0), at(0, top), 0.03, 0xd9dde2, 5)
-  const n = 9, length = 2.1
-  const flutter = (a, i) => [-p.dz * a, 0.05 * i / n, p.dx * a, phase + i * 0.75]
+  const top = 4.6 + rand() * 1.8, colors = pick(flags, rand), phase = 0.01 + rand() * TAU
+  const pattern = rand() < 0.45 ? 'horizontal' : 'vertical'
+  b.box(at(0, 0.08), 0.24, 0.16, 0.24, 0x3b4048, yaw(p))
+  b.tube(at(0, 0.12), at(0, top), 0.032, 0xe4e7ec, 5)
+  b.box(at(0, top + 0.04), 0.085, 0.085, 0.085, 0xe8b948, yaw(p))
+  const n = 9, length = 2.35, h = 1.38
+  const flutter = (a, i) => [-p.dz * a, 0.06 * i / n, p.dx * a, phase + i * 0.7]
   for (let i = 0; i < n; i++) {
-    const a = at(length * i / n, top - 1.3), z = at(length * (i + 1) / n, top - 1.3)
-    const from = b.vertices.length / 3
-    b.quad(a, z, [z[0], z[1] + 1.25, z[2]], [a[0], a[1] + 1.25, a[2]], colors[Math.floor(i * 3 / n)])
-    const near = flutter(0.3 * i / n, i), far = flutter(0.3 * (i + 1) / n, i + 1)
-    motion.splice(from, 4, near, far, far, near)
+    const t0 = i / n, t1 = (i + 1) / n
+    const drop0 = 0.06 * t0, drop1 = 0.06 * t1
+    const a = at(length * t0, top - h - drop0), z = at(length * t1, top - h - drop1)
+    const near = flutter(0.34 * t0, i), far = flutter(0.34 * t1, i + 1)
+    if (pattern === 'horizontal') {
+      for (let band = 0; band < 3; band++) {
+        const y0 = band * h / 3, y1 = (band + 1) * h / 3
+        const from = b.vertices.length / 3
+        b.quad([a[0], a[1] + y0, a[2]], [z[0], z[1] + y0, z[2]], [z[0], z[1] + y1, z[2]], [a[0], a[1] + y1, a[2]], colors[2 - band])
+        motion.splice(from, 4, near, far, far, near)
+      }
+    } else {
+      const from = b.vertices.length / 3
+      b.quad(a, z, [z[0], z[1] + h, z[2]], [a[0], a[1] + h, a[2]], colors[Math.floor(i * 3 / n)])
+      motion.splice(from, 4, near, far, far, near)
+    }
   }
 }
 

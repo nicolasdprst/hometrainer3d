@@ -3,7 +3,7 @@ import { point, tint } from './geometry.js'
 import { chevron, parapet, rail, reflector } from './road.js'
 import { inParking, keepClear } from './crowd.js'
 import { boulder, cypress, grasses, pick, shrub, stonePine } from './vegetation.js'
-import { house, lighthouse, sailboat } from './architecture.js'
+import { belvedere, house, lampPost, lighthouse, palmTree, pier, romanArch, sailboat, watchtower } from './architecture.js'
 
 const limestone = [0xc79f76, 0xd4ae89, 0xb69b87, 0xe9c69e, 0xd4b795]
 const meadow = [0x9ea148, 0xb6ac52, 0xbabc6b, 0x7d8f39]
@@ -130,6 +130,8 @@ export function coastSector({ route, from, to, index, rand, nature, solid, stone
       const offset = i === 1 ? 17 : 10.77
       house(solid, rand, p, offset, (offset - 5) * 0.76 * cliff + 0.46)
       cypress(nature, rand, point(p, 7.72, 0.75 * cliff, 6), 6.7 + rand() * 4.64)
+      if (i !== 1) lampPost(solid, p, -1, 4.7, -0.05)
+      if (high && i === 1) palmTree(nature, rand, point(p, -5.1, -0.25, 3), 6.4 + rand() * 2.2)
     }
   }
   const n = village ? 2 : 4
@@ -164,8 +166,24 @@ export function coastSector({ route, from, to, index, rand, nature, solid, stone
     }
     lighthouse(solid, [island[0], 4.08, island[2]], 1.24)
   }
-  if (index % 6 === 1) {
+  if (index % 19 === 5 && !keepClear(route, mid)) {
+    belvedere(solid, route.at(mid), -1, 4.85, -0.05)
+  }
+  if (index % 23 === 9 && cliff > 0.45) {
     const p = route.at(mid)
-    sailboat(solid, point(p, -58 - rand() * 64, -p.y), 1.06 + rand() * 1.16, rand() * 6)
+    romanArch(solid, p, 9.5, 1.8 * cliff)
+  }
+  if (index % 21 === 12) {
+    const p = route.at(mid)
+    const offset = -18 - 10 * Math.max(0, inlet)
+    watchtower(solid, point(p, offset, 2.2 - p.y), 1.05)
+  }
+  if (inlet > 0.6 && index % 11 === 4) {
+    const p = route.at(mid)
+    pier(solid, p, -1, 10 + 11 * inlet, -p.y)
+  }
+  if (index % 5 === 1) {
+    const p = route.at(mid)
+    sailboat(solid, point(p, -52 - rand() * 68, -p.y), 1.06 + rand() * 1.2, rand() * 6)
   }
 }

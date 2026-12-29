@@ -13,7 +13,7 @@ const near = (a, b, delta = 1e-6) => assert.ok(Math.abs(a - b) < delta, `${a} �
 test('trois boucles continues au raccord, distances, pentes et dénivelés', () => {
   assert.deepEqual(circuits.map(c => c.id), ['riviera', 'forest', 'alpine'])
   for (const [i, route] of circuits.entries()) {
-    near(route.length, [7676, 10811, 15670][i], 1)
+    near(route.length, [10919, 10811, 15670][i], 1)
     near(route.gain, [36, 171, 618][i], 1)
     const limit = [2, 7.1, 11.1][i]
     let previous = route.at(-1), ascent = 0

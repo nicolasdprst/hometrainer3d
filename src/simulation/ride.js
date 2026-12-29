@@ -21,10 +21,11 @@ export function updatePose(route, rider, previousDistance, dt) {
 
 // Contrat d'entrée commun quel que soit le fournisseur des mesures.
 export class DemoSource {
-  constructor(watts = 200) {
+  constructor(watts = 200, readHeartRate = null) {
     this.watts = watts
     this.cadence = 0
     this.heartRate = 94
+    this.readHeartRate = readHeartRate
   }
 
   read(dt) {
@@ -32,13 +33,15 @@ export class DemoSource {
     const target = power > 0 ? 53 + 0.16 * Math.min(power, 340) + 0.03 * Math.max(0, power - 340) : 0
     this.cadence = damp(this.cadence, target, 2.4, dt)
     this.heartRate = damp(this.heartRate, 78 + 115 * (1 - Math.exp(-power / 275)), 0.06, dt)
-    return { power, cadence: this.cadence, heartRate: this.heartRate }
+    const measuredHr = this.readHeartRate?.()
+    return { power, cadence: this.cadence, heartRate: measuredHr ?? this.heartRate }
   }
 }
 
 export class Ride {
   constructor(route, options, source) {
     this.route = route
+    this.workout = options.workout ?? null
     this.source = source
     this.recorder = new Recorder(options.profile, source instanceof DemoSource)
     this.rider = riderAt(route, options.body + options.bike, 0, 0.9)
@@ -53,6 +56,7 @@ export class Ride {
     }
     preparePack(this.pack)
     this.time = 0
+    this.workoutTime = 0
     this.gain = 0
     this.joules = 0
     this.powerTime = 0
@@ -93,6 +97,7 @@ export class Ride {
     for (const cyclist of this.pack) updatePose(this.route, cyclist, cyclist.previous, dt)
 
     this.time += dt
+    if (this.workout) this.workoutTime += dt
     this.gain += Math.max(0, rider.road.y - height)
     if (power != null) {
       if (this.metrics.estimated) this.usedEstimation = true

@@ -6,7 +6,9 @@ import { Library } from './sessions/library.js'
 import { Journal } from './ui/journal.js'
 import { accountDialog } from './ui/account.js'
 import { circuits } from './simulation/circuits.js'
+import { workoutById } from './simulation/workouts.js'
 import { DemoSource, Ride } from './simulation/ride.js'
+import { Soundscape } from './world/soundscape.js'
 import { loadSettings, saveSettings, fullScreen, inFullscreen, wake } from './platform.js'
 import { modal, settings, toast } from './ui/dialog.js'
 import { BluetoothHub } from './devices/bluetooth.js'
@@ -27,7 +29,7 @@ const journal = new Journal(document.getElementById('journal'), library, menu)
 const view = document.getElementById('ride')
 const loading = document.getElementById('loading')
 const canvas = document.getElementById('world')
-let renderer, ride, hud, frame, lastTime, lastRead
+let renderer, ride, hud, soundscape, frame, lastTime, lastRead
 let exitOnFinish = false
 
 function animate(now) {
@@ -49,6 +51,7 @@ function animate(now) {
   }
   if (now - lastRead >= 100) {
     hud.update()
+    soundscape?.update(running ? ride : { ...ride, rider: { ...ride.rider, speed: 0, watts: 0 } }, now, hud.workoutState)
     if (!options.demo) {
       const retrying = [...hub.links.values()].some(link => link.bike && link.state === 'reconnecting')
       const problem = hub.control?.state === 'unavailable'
@@ -65,6 +68,7 @@ function resume() {
   lastTime = performance.now()
   lastRead = -Infinity
   wake(true)
+  soundscape?.resume()
   cancelAnimationFrame(frame)
   frame = requestAnimationFrame(animate)
 }
@@ -72,6 +76,7 @@ function resume() {
 function pause() {
   ride.paused = true
   ride.source.pause?.()
+  soundscape?.pause()
   cancelAnimationFrame(frame)
 }
 
@@ -108,6 +113,8 @@ function openSettings() {
   settings(options, () => {
     save()
     renderer?.setQuality(options.quality)
+    soundscape?.setEnabled(options.sound)
+    hud?.setSound(options.sound)
     if (ride) pauseMenu()
   })
 }
@@ -135,11 +142,12 @@ async function start() {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     const { RideRenderer } = await import('./world/renderer.js')
     renderer ??= new RideRenderer(canvas, options.quality)
-    ride = new Ride(route, { ...options, profile, autoPopulation: menu.step !== 2 }, options.demo ? new DemoSource() : new SensorSource(hub, options))
+    ride = new Ride(route, { ...options, profile, workout: workoutById(options.workout), autoPopulation: true }, options.demo ? new DemoSource(200, () => hub.read().heartRate) : new SensorSource(hub, options))
     view.hidden = false
     menu.el.hidden = true
     renderer.start(ride)
-    hud = new Hud(document.getElementById('hud'), ride, options.demo, handle)
+    soundscape = new Soundscape(options.sound)
+    hud = new Hud(document.getElementById('hud'), ride, options.demo, handle, options.sound)
     resume()
   } catch (error) {
     console.error(error)
@@ -161,9 +169,10 @@ function teardown() {
   wake(false)
   if (exitOnFinish && inFullscreen()) void fullScreen(false)
   renderer?.end()
+  soundscape?.dispose()
   hud?.dispose()
   view.hidden = true
-  hud = ride = null
+  soundscape = hud = ride = null
 }
 
 function finish() {
@@ -192,6 +201,13 @@ function handle(action) {
       fullScreen(!inFullscreen()).then(ok => { if (!ok) toast('Plein écran indisponible dans ce navigateur') })
       break
     case 'settings': openSettings(); break
+    case 'sound':
+      options.sound = !options.sound
+      save()
+      soundscape?.setEnabled(options.sound)
+      hud?.setSound(options.sound)
+      toast(options.sound ? 'Son ambiant activé' : 'Son ambiant coupé')
+      break
     case 'pause': pauseMenu(); break
     case 'camera': toast(renderer.nextView()); break
     case 'quit': confirmEnd(); break

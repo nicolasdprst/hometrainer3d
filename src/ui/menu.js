@@ -1,11 +1,11 @@
 import { icon, logo } from './icons.js'
-import { number } from './format.js'
+import { escape, number } from './format.js'
 import { profile } from './charts.js'
 import { inFullscreen } from '../platform.js'
 import { circuits } from '../simulation/circuits.js'
-import { levels, jerseys } from '../simulation/peloton.js'
+import { WORKOUT_CATEGORIES, WORKOUTS, workoutById, workoutProfileSvg } from '../simulation/workouts.js'
 
-const stages = ['Équipement', 'Parcours', 'Peloton']
+const stages = ['Équipement', 'Parcours', 'Entraînement']
 const limits = { body: [25, 250, 1], bike: [3, 60, 0.5] }
 const unit = symbol => '<span class="unit">' + symbol + '</span>'
 
@@ -86,30 +86,44 @@ function choose(options) {
       <h1>Parcours</h1>
       ${circuits.map(c => courseCard(c, options.circuit === c.id)).join('')}
       <div class="action-row">
-        <button class="secondary-button" data-action="group">Peloton</button>
-        <button class="primary" data-action="start">Démarrer la sortie</button>
+        <button class="secondary-button" data-action="start">Rouler ici</button>
+        <button class="primary" data-action="training">Entraînement</button>
       </div>
     </section>`
 }
 
-function pack({ count, level }) {
-  return `<section class="pack">
-    <h1>Peloton</h1>
-    <div class="weight">Cyclistes virtuels
-      <div class="stepper">
-        <button data-count="-1" aria-label="Retirer un cycliste" ${count ? '' : 'disabled'}>${icon('Minus')}</button>
-        <output>${count}</output>
-        <button data-count="1" aria-label="Ajouter un cycliste" ${count === jerseys.length ? 'disabled' : ''}>${icon('Plus')}</button>
-      </div>
+function workoutCard(item, selected, hasFtp) {
+  const mins = Math.round(item.duration_seconds / 60)
+  const needsFtp = item.requires_ftp && !hasFtp
+  return `<button class="workout-card" data-workout="${item.id}" aria-pressed="${selected}">
+    <div class="workout-card-head">
+      <b>${escape(item.name)}</b>
+      <span>${mins} min · ${'●'.repeat(item.difficulty)}</span>
     </div>
-    <div class="jerseys" aria-hidden="true">${jerseys.map((color,i) => `
-      <svg class="jersey" viewBox="0 0 44 48" data-active="${i < count}" style="--jersey:#${color.toString(16).padStart(6,'0')}">
-        <path fill="currentColor" d="M16 2Q22 6 28 2L39 8L44 20L36 24L33 19L35 45Q22 48 9 45L11 19L8 24L0 20L5 8Z"/>
-        <path stroke="#101e1c" opacity=".6" fill="none" d="M16 2Q22 14 28 2M22 8V46M10 27H34M10 30H34"/>
-      </svg>`).join('')}
+    <small>${escape(item.category)}${needsFtp ? ' · FTP requise' : ''}</small>
+    <p>${escape(item.description)}</p>
+    ${workoutProfileSvg(item, null, 240, 32)}
+  </button>`
+}
+
+function training(options, category = 'Toutes', ftp = null) {
+  const filtered = category === 'Toutes' ? WORKOUTS : WORKOUTS.filter(w => w.category === category)
+  return `<section class="training">
+    <div class="training-head">
+      <h1>Entraînement</h1>
+      ${ftp ? `<span class="ftp-pill">FTP ${number(ftp)} W</span>` : `<button class="link-button" data-action="account">Définir ma FTP</button>`}
     </div>
-    ${levels.map(l => `<button data-level="${l.id}" aria-pressed="${level === l.id}" ${count ? '' : 'disabled'}>
-      ${l.name}<span><b>${number(l.power,1)}</b> W/kg</span></button>`).join('')}
+    <div class="training-filters" role="tablist" aria-label="Catégories d’entraînement">
+      ${WORKOUT_CATEGORIES.map(cat => `<button role="tab" data-category="${escape(cat)}" aria-selected="${cat === category}">${escape(cat)}</button>`).join('')}
+    </div>
+    <div class="workout-list">
+      <button class="workout-card" data-workout="" aria-pressed="${!options.workout}">
+        <div class="workout-card-head"><b>Roule libre</b><span>Libre</span></div>
+        <small>Sans objectif imposé</small>
+        <p>Roulez librement sur le circuit choisi au rythme qui vous convient.</p>
+      </button>
+      ${filtered.map(item => workoutCard(item, options.workout === item.id, Boolean(ftp))).join('')}
+    </div>
     <div class="action-row">
       <button class="secondary-button" data-step="1">Retour</button>
       <button class="primary" data-action="start">Démarrer la sortie</button>
@@ -122,6 +136,7 @@ export class Menu {
     this.library = library
     library.addEventListener('change', () => this.updateAccount())
     this.hub = hub
+    hub.addEventListener('change', () => this.refreshSensors())
     this.el = el
     this.options = options
     this.action = action
@@ -132,9 +147,15 @@ export class Menu {
   show(step) {
     const options = this.options
     this.step = step
-    const html = [home, choose, pack][step](options)
+    this.category ??= 'Toutes'
+    const ftp = this.library.profile?.ftp_watts ?? null
+    const html = [
+      () => home(options),
+      () => choose(options),
+      () => training(options, this.category, ftp),
+    ][step]()
     const scene = step ? destination(circuits.find(c => c.id === options.circuit) ?? circuits[0]) : ''
-    this.el.classList.toggle('light', step === 1)
+    this.el.classList.remove('light')
     this.el.hidden = false
     this.el.dataset.stage = step
     this.el.innerHTML = `${header(step)}<main>${scene}${html}</main>`
@@ -162,10 +183,17 @@ export class Menu {
     if (this.step !== 0 || this.el.hidden) return
     const status = this.el.querySelector('#sensor-status')
     const links = Array.from(this.hub.links.values())
-    const count = links.filter(link => link.state === 'connected').length
+    const connected = links.filter(link => link.state === 'connected')
+    const count = connected.length
+    const hasBike = connected.some(link => link.bike)
+    const hasHr = connected.some(link => link.hr)
     const pending = links.some(link => link.state === 'reconnecting' || link.state === 'connecting')
-    const text = pending ? 'Connexion en cours…' : count > 0
-      ? (count === 1 ? '1 capteur connecté' : count + ' capteurs connectés') : 'Aucun capteur connecté'
+    const text = pending ? 'Connexion en cours…'
+      : hasBike && hasHr ? 'Vélo et cardio connectés'
+      : hasBike ? 'Vélo connecté · Cardio en option'
+      : hasHr ? 'Cardio connecté · Ajoutez un vélo'
+      : count > 0 ? (count === 1 ? '1 capteur connecté' : count + ' capteurs connectés')
+      : 'Aucun capteur connecté'
     if (status.textContent !== text) {
       status.textContent = text
       this.el.querySelector('.link-button').textContent = count ? 'Gérer' : 'Connecter'
@@ -189,7 +217,7 @@ export class Menu {
 
   handle(button) {
     if (!button) return
-    const { step, circuit, adjust, delta, action, count, level } = button.dataset
+    const { step, circuit, adjust, delta, action, workout, category } = button.dataset
     if (step !== undefined) this.show(Number(step))
     else if (adjust) this.setWeight(adjust, this.options[adjust] + Number(delta) * limits[adjust][2])
     else if (circuit) {
@@ -197,16 +225,14 @@ export class Menu {
       this.el.querySelector('.destination').outerHTML = destination(circuits.find(c => c.id === circuit))
       for (const card of this.el.querySelectorAll('[data-circuit]')) card.setAttribute('aria-pressed', card === button)
       this.save()
-    } else if (action === 'group') this.show(2)
-    else if (count || level) {
-      if (count) this.options.count += Number(count)
-      if (level) this.options.level = level
+    } else if (category !== undefined) {
+      this.category = category
+      this.show(2)
+    } else if (workout !== undefined) {
+      this.options.workout = workout
+      for (const card of this.el.querySelectorAll('[data-workout]')) card.setAttribute('aria-pressed', card === button)
       this.save()
-      const section = this.el.querySelector('.pack')
-      section.outerHTML = pack(this.options)
-      const selector = count ? '[data-count="' + count + '"]:enabled' : '[data-level="' + level + '"]'
-      const next = (this.el.querySelector(selector) ?? this.el.querySelector('[data-count]:enabled'))
-      next?.focus({ preventScroll: true })
-    } else if (action) this.action(action)
+    } else if (action === 'training') this.show(2)
+    else if (action) this.action(action)
   }
 }

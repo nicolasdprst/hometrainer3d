@@ -61,6 +61,13 @@ export function settings(options, onDone) {
       <div class="option-row">
         <label for="wheel">Circonférence de roue <small>Capteur de vitesse, en mm</small></label>
         <input id="wheel" type="number" min="50" max="3500" value="${options.wheel}" inputmode="numeric">
+      </div>
+      <div>
+        <div class="option-heading">Ambiance sonore</div>
+        <div class="segments" role="group" aria-label="Ambiance sonore">
+          <button data-sound="true" aria-pressed="${options.sound}">Activée</button>
+          <button data-sound="false" aria-pressed="${!options.sound}">Muet</button>
+        </div>
       </div>`,
     actions: [{ label: 'Valider', symbol: 'Check', style: 'primary', run: onDone }],
     close: onDone,
@@ -82,6 +89,13 @@ export function settings(options, onDone) {
     button.onclick = () => {
       options.quality = button.dataset.quality
       choices.forEach(el => el.setAttribute('aria-pressed', el === button))
+    }
+  }
+  const soundChoices = dialog.querySelectorAll('[data-sound]')
+  for (const button of soundChoices) {
+    button.onclick = () => {
+      options.sound = button.dataset.sound === 'true'
+      soundChoices.forEach(el => el.setAttribute('aria-pressed', el === button))
     }
   }
 }

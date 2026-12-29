@@ -3,6 +3,8 @@ import { test, expect } from '@playwright/test'
 const uuid = n => '0000' + n.toString(16).padStart(4, '0') + '-0000-1000-8000-00805f9b34fb'
 const address = '01:02:03:04:05:06'
 const name = 'VeloSim Test GATT'
+const watchAddress = '06:05:04:03:02:01'
+const watchName = 'COROS GPS500'
 
 test('Web Bluetooth de Chrome · sélection, découverte, abonnement et reconnexion GATT', async ({ page, browser }) => {
   const cdp = await page.context().newCDPSession(page)
@@ -29,9 +31,10 @@ test('Web Bluetooth de Chrome · sélection, découverte, abonnement et reconnex
     }
   }
   await exposeServices()
+  let targetAddress = address
   const selected = new Set()
   cdp.on('DeviceAccess.deviceRequestPrompted', async ({ id, devices }) => {
-    const device = devices.find(item => item.id === address)
+    const device = devices.find(item => item.id === targetAddress)
     if (!device || selected.has(id)) return
     selected.add(id)
     await cdp.send('DeviceAccess.selectPrompt', { id, deviceId: device.id })
@@ -59,5 +62,20 @@ test('Web Bluetooth de Chrome · sélection, découverte, abonnement et reconnex
   expect(subscriptions.length).toBe(12)
   await page.locator('[data-remove]').tap()
   await expect(page.locator('.device')).toHaveCount(0)
+
+  // Connexion d'une montre cardio via le bouton dédié
+  await ble('simulatePreconnectedPeripheral', {
+    address: watchAddress, name: watchName, manufacturerData: [], knownServiceUuids: [uuid(0x180d)],
+  })
+  const { serviceId: hrService } = await ble('addService', { address: watchAddress, serviceUuid: uuid(0x180d) })
+  const { characteristicId: hrChar } = await ble('addCharacteristic', {
+    serviceId: hrService, characteristicUuid: uuid(0x2a37), properties: { notify: true },
+  })
+  await ble('addDescriptor', { characteristicId: hrChar, descriptorUuid: uuid(0x2902) })
+  targetAddress = watchAddress
+  await page.locator('#pair-hr').tap()
+  await expect(page.locator('.device')).toHaveAttribute('data-state', 'connected')
+  await expect(page.locator('.device-kind')).toContainText('Cardio')
+
   await ble('disable')
 })

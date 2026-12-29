@@ -83,3 +83,88 @@ export function lighthouse(b, p, scale = 1) {
   b.tube(v(14.03), v(15.7), 1.57 * scale, red, 12, 0.19 * scale)
   b.tube(v(15.66), v(16.41), 0.055 * scale, 0x516374, 5)
 }
+
+export function watchtower(b, p, scale = 1) {
+  const v = h => up(p, h * scale)
+  const stone = 0xcbb69b, trim = 0xa99276, roof = 0xb85838
+  b.tube(v(-1.5), v(0.6), 3.1 * scale, 0x9e8b75, 10, 2.8 * scale)
+  b.loft(v(0.4), v(9.2), [
+    [0, 2.5 * scale], [0.75, 2.05 * scale], [0.76, 2.28 * scale, 2.28 * scale, trim], [1, 2.32 * scale, 2.32 * scale, trim],
+  ], stone, 12)
+  b.tube(v(9.2), v(10.1), 2.35 * scale, trim, 12, 2.2 * scale)
+  b.tube(v(10.0), v(11.6), 2.4 * scale, roof, 12, 0.25 * scale)
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3
+    b.box(add(p, [Math.cos(a) * 2.25 * scale, 9.7 * scale, Math.sin(a) * 2.25 * scale]),
+      0.55 * scale, 0.75 * scale, 0.55 * scale, stone, a)
+  }
+}
+
+export function belvedere(b, p, side, lateral, y) {
+  const angle = yaw(p)
+  const at = (across, h, along) => point(p, side * (lateral + across), y + h, along)
+  const stone = 0xe7dac4, trim = 0xc9b698, dome = 0xc46440
+  b.box(at(1.6, -1.6, 0), 4.6, 3.2, 6.2, trim, angle)
+  b.box(at(1.6, 0.08, 0), 4.8, 0.22, 6.4, stone, angle)
+  for (const z of [-2.4, 2.4]) {
+    for (const x of [0.2, 2.8]) {
+      b.tube(at(x, 0.15, z), at(x, 3.25, z), 0.14, stone, 6)
+    }
+  }
+  b.box(at(1.5, 3.35, 0), 3.4, 0.2, 5.6, stone, angle)
+  b.tube(at(1.5, 3.45, 0), at(1.5, 4.75, 0), 2.1, dome, 10, 0.25)
+  for (let i = -2; i <= 2; i++) {
+    b.box(at(3.75, 0.55, i * 1.15), 0.12, 0.9, 0.14, stone, angle)
+  }
+  b.box(at(3.75, 1.02, 0), 0.2, 0.12, 5.8, stone, angle)
+}
+
+export function romanArch(b, p, lateral, y) {
+  const angle = yaw(p)
+  const at = (across, h, along) => point(p, lateral + across, y + h, along)
+  const stone = 0xd7c19e, dark = 0xa99276
+  for (const z of [-3.2, 3.2]) {
+    b.box(at(0, 3.2, z), 1.8, 6.4, 1.6, stone, angle)
+    b.box(at(0, 6.3, z), 2.05, 0.35, 1.85, dark, angle)
+  }
+  b.box(at(0, 7.1, 0), 1.85, 1.4, 8.6, stone, angle)
+  b.box(at(0, 7.95, 0), 2.1, 0.38, 9.0, dark, angle)
+  b.box(at(0, 6.65, 0), 1.95, 0.9, 0.9, 0xe8d7b9, angle)
+}
+
+export function palmTree(b, rand, p, h = 7) {
+  const trunk = 0x8e6b4d, leaf = pick([0x4c7c38, 0x5c8c41, 0x3e6b31], rand)
+  const leanX = (rand() - 0.5) * 1.2, leanZ = (rand() - 0.5) * 1.2
+  const top = [p[0] + leanX, p[1] + h, p[2] + leanZ]
+  b.tube(p, [p[0] + leanX * 0.35, p[1] + h * 0.5, p[2] + leanZ * 0.35], 0.26, trunk, 6, 0.19)
+  b.tube([p[0] + leanX * 0.35, p[1] + h * 0.5, p[2] + leanZ * 0.35], top, 0.19, trunk, 6, 0.13)
+  const fronds = 7
+  for (let i = 0; i < fronds; i++) {
+    const a = (i / fronds) * Math.PI * 2 + rand() * 0.35
+    const len = 1.9 + rand() * 0.7
+    const tip = [top[0] + Math.cos(a) * len, top[1] - 0.35 - rand() * 0.45, top[2] + Math.sin(a) * len]
+    const mid = [top[0] + Math.cos(a) * len * 0.52, top[1] + 0.45, top[2] + Math.sin(a) * len * 0.52]
+    b.tube(top, mid, 0.08, leaf, 4, 0.18)
+    b.tube(mid, tip, 0.16, leaf, 4, 0.03)
+  }
+}
+
+export function lampPost(b, p, side, lateral, y) {
+  const angle = yaw(p)
+  const at = (across, h, along) => point(p, side * (lateral + across), y + h, along)
+  b.tube(at(0, 0, 0), at(0, 4.1, 0), 0.07, 0x262c34, 5, 0.045)
+  b.box(at(-0.28, 4.05, 0), 0.65, 0.08, 0.08, 0x262c34, angle)
+  b.box(at(-0.55, 3.88, 0), 0.24, 0.3, 0.24, 0xffe49e, angle)
+}
+
+export function pier(b, p, side, lateral, y) {
+  const angle = yaw(p)
+  const at = (across, h, along) => point(p, side * (lateral + across), y + h, along)
+  const wood = 0x8f6b47, post = 0x4c3b2c
+  b.box(at(6, 0.6, 0), 12, 0.25, 3.2, wood, angle)
+  for (const x of [2, 6, 10, 11.6]) {
+    for (const z of [-1.35, 1.35]) {
+      b.tube(at(x, -2.5, z), at(x, 1.05, z), 0.14, post, 5)
+    }
+  }
+}

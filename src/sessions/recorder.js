@@ -92,7 +92,8 @@ export class Recorder {
       max_resistance_level: this.maxLoad,
       avg_heart_rate_bpm: this.heartTime ? Math.round(this.heart / this.heartTime) : null,
       max_heart_rate_bpm: this.maxHeart == null ? null : Math.round(this.maxHeart),
-      workout_id: null, workout_name: 'COL. · ' + ride.route.name,
+      workout_id: ride.workout?.id ?? null,
+      workout_name: ride.workout ? 'COL. · ' + ride.workout.name : 'COL. · ' + ride.route.name,
       ftp_at_session_watts: this.profile.ftp_watts || null,
       feedback_rating: null, feedback_at: null,
     }

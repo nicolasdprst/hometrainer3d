@@ -1,8 +1,9 @@
 import { zoneIndex, ZONES } from '../sessions/analytics.js'
 import { clamp } from '../math.js'
 import { gap } from '../simulation/peloton.js'
+import { powerTargetStatus, stepTargetWatts, workoutProfileSvg, workoutProgress } from '../simulation/workouts.js'
 import { icon } from './icons.js'
-import { duration, number, rangeFill, setText, slope } from './format.js'
+import { duration, escape, number, rangeFill, setText, slope } from './format.js'
 import { createMap, profile } from './charts.js'
 
 const weather = {
@@ -22,7 +23,7 @@ function control(action, symbol, title) {
 }
 
 export class Hud {
-  constructor(el, ride, demo, onAction) {
+  constructor(el, ride, demo, onAction, sound = true) {
     this.el = el
     this.ride = ride
     el.innerHTML = `
@@ -31,6 +32,7 @@ export class Hud {
         <div class="watts">
           <div class="power-label">Puissance <small data-value="origin"></small></div>
           <strong data-value="power">—</strong><span>W</span>
+          <div class="power-target" data-value="target" hidden></div>
           <div class="power-extras">
             <span>Moy. <b data-value="average">—</b></span>
             <span>Max. <b data-value="peak">—</b></span>
@@ -60,15 +62,30 @@ export class Hud {
         ${instrument('distance', 'Route', 'Distance', 'km')}
         ${instrument('gain', 'Mountain', 'Dénivelé positif', 'm D+')}
       </div>
-      <div class="navigation ride-panel">
-        <div class="map-title">${ride.route.name}</div>
-        <div class="conditions-line"><span data-value="weather"></span><span data-value="clock" aria-label="Heure sur le circuit"></span></div>
-        <div class="map-wrap"></div>
-        <div class="map-stats">
-          <span>Tour <b data-value="lap"></b></span>
-          <strong>${icon('TrendingUp')}<span data-value="slope"></span><span class="percent">%</span></strong>
+      <div class="workout-banner" data-value="workoutBanner" role="status" hidden></div>
+      <div class="right-stack">
+        <div class="navigation ride-panel">
+          <div class="map-title">${ride.route.name}</div>
+          <div class="conditions-line"><span data-value="weather"></span><span data-value="clock" aria-label="Heure sur le circuit"></span></div>
+          <div class="map-wrap"></div>
+          <div class="map-stats">
+            <span>Tour <b data-value="lap"></b></span>
+            <strong>${icon('TrendingUp')}<span data-value="slope"></span><span class="percent">%</span></strong>
+          </div>
+          ${profile(ride.route, true)}
         </div>
-        ${profile(ride.route, true)}
+        <div class="workout-panel ride-panel" ${ride.workout ? '' : 'hidden'}>
+          <div class="workout-head">
+            <span class="workout-title">${ride.workout ? escape(ride.workout.name) : ''}</span>
+            <b data-value="workoutRemaining">—</b>
+          </div>
+          <div class="workout-chart" data-value="workoutChart"></div>
+          <div class="workout-step">
+            <span data-value="workoutStep">—</span>
+            <b data-value="workoutStepRemaining">—</b>
+          </div>
+          <div class="workout-cue" data-value="workoutCue" hidden></div>
+        </div>
       </div>
       <div class="race-message" role="status" hidden></div>
       ${demo ? `<div class="demo-control ride-panel">
@@ -80,12 +97,14 @@ export class Hud {
         </div>
       </div>` : ''}
       <div class="controls">
+        ${control('sound', sound ? 'Volume2' : 'VolumeX', 'Son ambiant')}
         ${control('camera', 'Camera', 'Changer de caméra')}
         ${control('pause', 'Pause', 'Pause')}
         ${control('quit', 'LogOut', 'Quitter la sortie')}
       </div>
     `
     this.fields = Object.fromEntries([...el.querySelectorAll('[data-value]')].map(e => [e.dataset.value, e]))
+    this.wattsBox = el.querySelector('.watts')
     this.notice = el.querySelector('.race-message')
     this.updatePosition = createMap(ride.route, el.querySelector('.map-wrap'), ride.bots.length <= 10 ? ride.bots : [])
     this.rankings = { ahead: el.querySelector('[data-ranking="ahead"]'), behind: el.querySelector('[data-ranking="behind"]') }
@@ -100,6 +119,13 @@ export class Hud {
       else if (action) onAction(action)
     }
     this.update()
+  }
+
+  setSound(enabled) {
+    const btn = this.el.querySelector('[data-action="sound"]')
+    if (!btn) return
+    btn.innerHTML = icon(enabled ? 'Volume2' : 'VolumeX')
+    btn.setAttribute('aria-pressed', String(enabled))
   }
 
   setPower(watts) {
@@ -133,6 +159,7 @@ export class Hud {
       fields.zone.style.color = ZONES[index][2]
       setText(fields.zone, 'Z' + (index + 1) + ' · ' + ZONES[index][0] + ' · ' + number(100 * metrics.power / ftp) + ' %')
     }
+    this.updateWorkout(metrics, ftp)
     fields.resistance.parentElement.hidden = metrics.resistance == null
     fields.calories.parentElement.hidden = recorder.energy == null
     fields.calories.parentElement.parentElement.hidden = metrics.resistance == null && recorder.energy == null
@@ -151,6 +178,64 @@ export class Hud {
     setText(fields.draft, '−' + number(rider.draft * 100) + ' %')
     this.updatePosition(rider)
     this.updateLeaderboard(rider)
+  }
+
+  updateWorkout(metrics, ftp) {
+    const workout = this.ride.workout
+    const fields = this.fields
+    if (!workout) {
+      this.workoutState = null
+      delete this.wattsBox.dataset.target
+      fields.target.hidden = true
+      fields.workoutBanner.hidden = true
+      return
+    }
+    const state = workoutProgress(workout, this.ride.workoutTime)
+    this.workoutState = state
+    const targetWatts = state.finished ? null : stepTargetWatts(state.step, ftp)
+    const status = powerTargetStatus(metrics.power, targetWatts, workout.is_ftp_test)
+    if (status) this.wattsBox.dataset.target = status
+    else delete this.wattsBox.dataset.target
+
+    const stepDetails = s => {
+      const parts = [duration(s.duration)]
+      const watts = stepTargetWatts(s, ftp)
+      if (workout.is_ftp_test && s.rpe) parts.push('RPE ' + s.rpe)
+      else if (watts != null) parts.push(number(watts) + ' W')
+      else parts.push('Zone ' + s.type)
+      if (s.cadence_target) parts.push(`${s.cadence_min}–${s.cadence_max} tr/min`)
+      return parts.join(' · ')
+    }
+
+    const targetLabel = state.finished ? 'Séance terminée'
+      : workout.is_ftp_test && state.step.rpe ? 'RPE ' + state.step.rpe
+      : targetWatts != null ? 'Objectif ' + number(targetWatts) + ' W'
+      : 'Zone ' + state.step.type
+    fields.target.hidden = false
+    setText(fields.target, targetLabel)
+
+    if (!state.finished && state.hasNext && state.stepRemaining <= 5.2) {
+      const sec = Math.max(1, Math.ceil(state.stepRemaining))
+      fields.workoutBanner.hidden = false
+      fields.workoutBanner.dataset.mode = 'countdown'
+      fields.workoutBanner.innerHTML = `<b>Dans ${sec} s · ${escape(state.nextStep.desc)}</b><span>${stepDetails(state.nextStep)}</span>`
+    } else if (!state.finished && state.stepElapsed < 6) {
+      fields.workoutBanner.hidden = false
+      delete fields.workoutBanner.dataset.mode
+      fields.workoutBanner.innerHTML = `<b>${escape(state.step.desc)}</b><span>${stepDetails(state.step)}</span>`
+    } else {
+      fields.workoutBanner.hidden = true
+    }
+
+    setText(fields.workoutRemaining, state.finished ? 'Terminé' : duration(state.totalRemaining))
+    setText(fields.workoutStep, state.finished ? 'Séance terminée' : state.step.desc)
+    setText(fields.workoutStepRemaining, state.finished ? '' : duration(state.stepRemaining))
+    const cue = state.finished ? ''
+      : state.step.cadence_target ? `${state.step.cadence_min}–${state.step.cadence_max} tr/min`
+      : state.step.effort_cue ?? ''
+    fields.workoutCue.hidden = !cue
+    setText(fields.workoutCue, cue)
+    fields.workoutChart.innerHTML = workoutProfileSvg(workout, state.progress)
   }
 
   updateLeaderboard(rider) {

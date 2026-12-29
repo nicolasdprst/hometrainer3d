@@ -1,4 +1,4 @@
-import { availability } from '../devices/bluetooth.js'
+import { allDevicesRequestOptions, availability, heartRateRequestOptions } from '../devices/bluetooth.js'
 import { modal } from './dialog.js'
 import { number, setText } from './format.js'
 import { icon } from './icons.js'
@@ -55,7 +55,11 @@ export function sensorDialog(hub, { onClose, onDemo, onConnected, required = fal
       <div class="sensor-list"></div>
       <p class="sensor-info"></p>
       <div class="sensor-error" role="status" hidden></div>
-      ${reason ? '' : `<button id="pair" class="secondary-button">${icon('Bluetooth')} Ajouter un capteur</button>`}`,
+      ${reason ? '' : `<div class="sensor-actions">
+        <button id="pair" class="secondary-button">${icon('Bluetooth')} Ajouter un home trainer / capteur</button>
+        <button id="pair-hr" class="secondary-button">${icon('Heart')} Ajouter un capteur cardiaque</button>
+        <button id="pair-all" class="sensor-all" type="button">Montre ou capteur introuvable ? Afficher tous les appareils</button>
+      </div>`}`,
     actions: [
       { label: 'Terminé', symbol: 'Check', style: 'primary', run: done },
       ...(onDemo ? [{ label: 'Utiliser le mode démo', symbol: 'Gamepad2', run: () => { stop(); onDemo() } }] : []),
@@ -65,7 +69,11 @@ export function sensorDialog(hub, { onClose, onDemo, onConnected, required = fal
   const info = dialog.querySelector('.sensor-info')
   const list = dialog.querySelector('.sensor-list')
   const error = dialog.querySelector('.sensor-error')
-  const pair = dialog.querySelector('#pair')
+  const pairButtons = [
+    [dialog.querySelector('#pair'), undefined],
+    [dialog.querySelector('#pair-hr'), heartRateRequestOptions],
+    [dialog.querySelector('#pair-all'), allDevicesRequestOptions],
+  ].filter(([btn]) => btn)
   const rows = new Map()
   function update() {
     if (!dialog.open || !list.isConnected) { stop(); return }
@@ -85,16 +93,19 @@ export function sensorDialog(hub, { onClose, onDemo, onConnected, required = fal
       updateDevice(rows.get(id), hub, link)
     }
     list.hidden = !rows.size
-    let hint = 'Réveillez le home trainer en pédalant, puis ajoutez vos appareils un à un.'
-    if (hub.ready) hint = 'Sans puissance mesurée, COL. affiche une estimation basée sur la vitesse ou la cadence.'
+    const hasHr = [...hub.links.values()].some(link => link.state === 'connected' && link.hr)
+    let hint = 'Réveillez le home trainer en pédalant, puis ajoutez vos appareils un à un (vélo et cardio). Sur une montre (Coros, Decathlon GPS500…), activez le mode Diffusion FC.'
+    if (hub.ready && hasHr) hint = 'Home trainer et capteur cardiaque prêts.'
+    else if (hub.ready) hint = 'Home trainer prêt. Vous pouvez aussi ajouter une montre ou ceinture cardio (activez la Diffusion FC sur la montre).'
+    else if (hasHr) hint = 'Capteur cardiaque connecté. Ajoutez aussi un home trainer, un capteur de puissance ou de vitesse/cadence pour rouler.'
     else if (required || hub.links.size) hint = 'Pour rouler, ajoutez un home trainer, un capteur de puissance ou de vitesse et cadence.'
     setText(info, reason || hint)
   }
-  if (pair) pair.onclick = async () => {
-    pair.disabled = true
+  async function pairWith(requestOpts) {
+    for (const [btn] of pairButtons) btn.disabled = true
     error.hidden = true
     try {
-      const link = await hub.choose()
+      const link = await hub.choose(requestOpts)
       if (link.state === 'failed') throw new Error('Cet appareil n’a pas pu être lu. Vérifiez ses services et fermez les autres applications de vélo.')
       if (link.bike && link.state === 'connected' && list.isConnected && dialog.open) onConnected()
     } catch (e) {
@@ -103,8 +114,11 @@ export function sensorDialog(hub, { onClose, onDemo, onConnected, required = fal
           ? 'L’accès au Bluetooth est bloqué dans ce navigateur.' : e.message
         error.hidden = false
       }
-    } finally { pair.disabled = false }
+    } finally {
+      for (const [btn] of pairButtons) btn.disabled = false
+    }
   }
+  for (const [btn, opts] of pairButtons) btn.onclick = () => pairWith(opts)
   interval = setInterval(update, 1000)
   hub.addEventListener('change', update)
   update()

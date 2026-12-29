@@ -3,7 +3,7 @@ import {
   Check, ChevronRight, Cloud, CloudFog, CloudRain, CloudOff, CloudCheck, Flag, Gamepad2,
   Gauge, Heart, LogOut, Maximize, Minus, MoonStar, Mountain,
   MountainSnow, Pause, Play, Plus, RefreshCw, Route, Settings, Snowflake,
-  Sun, Sunrise, Sunset, Timer, Trees, TrendingUp, UserRound, UsersRound, Waves, Wind, X, Zap,
+  Sun, Sunrise, Sunset, Timer, Trees, TrendingUp, UserRound, UsersRound, Volume2, VolumeX, Waves, Wind, X, Zap,
   Minimize, createElement,
 } from 'lucide'
 
@@ -12,7 +12,7 @@ const icons = {
   Check, ChevronRight, Cloud, CloudFog, CloudRain, CloudOff, CloudCheck, Flag, Gamepad2,
   Gauge, Heart, LogOut, Maximize, Minus, MoonStar, Mountain,
   MountainSnow, Pause, Play, Plus, RefreshCw, Route, Settings, Snowflake,
-  Sun, Sunrise, Sunset, Timer, Trees, TrendingUp, UserRound, UsersRound, Waves, Wind, X, Zap, Minimize,
+  Sun, Sunrise, Sunset, Timer, Trees, TrendingUp, UserRound, UsersRound, Volume2, VolumeX, Waves, Wind, X, Zap, Minimize,
 }
 
 const svg = new Map()

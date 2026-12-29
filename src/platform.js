@@ -2,7 +2,7 @@ import { clamp } from './math.js'
 
 export const defaults = {
   body: 75, bike: 9, quality: 'high', intensity: 70, wheel: 2105, circuit: 'riviera',
-  count: 4, level: 'sport',
+  count: 4, level: 'sport', workout: '', sound: true,
 }
 
 const key = 'velosim.preferences.1'

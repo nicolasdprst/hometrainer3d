@@ -14,7 +14,6 @@ test('sortie FTMS · trames, pente, coupure, reprise et retour au plat', async (
   await expect(page.locator('.demo')).toHaveAttribute('aria-checked', 'false')
   await tap('choose')
   await page.locator('[data-circuit="alpine"]').tap()
-  await tap('group')
   await tap('start')
   const watts = page.locator('[data-value=power]')
   await expect(watts).toHaveText('245')

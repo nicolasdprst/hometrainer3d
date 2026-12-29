@@ -66,14 +66,14 @@ h1 { margin-bottom: calc(var(--gap) * 1.45); }
 figcaption { font: 700 1.3rem var(--display); padding: 1rem var(--gutter); background: var(--forest); color: var(--ivory); }
 .course-card {
   width: 100%; display: grid; grid-template-columns: 24% 1fr 28%; text-align: left;
-  padding: .8rem; gap: 1rem; border-top: var(--outline);
+  padding: .8rem; gap: 1rem; border-top: var(--outline); border-radius: 4px;
 }
-.course-card[aria-pressed=true] { background: var(--paper); box-shadow: inset 4px 0 var(--terracotta); }
-.preview { height: clamp(78px, 12dvh, 155px); }
+.course-card[aria-pressed=true] { background: var(--pine); box-shadow: inset 4px 0 var(--apricot); }
+.preview { height: clamp(78px, 12dvh, 155px); border-radius: 3px; }
 .details { display: grid; gap: .35rem; font-size: .9rem; }
 .details b { font: 780 1.24rem var(--display); letter-spacing: -.035em; }
 .details small { font-size: .94em; color: var(--muted); }
-.course-card .profile { width: 100%; height: 3.2rem; color: var(--moss); }
+.course-card .profile { width: 100%; height: 3.2rem; color: var(--apricot); }
 .jerseys { margin-bottom: var(--gap); }
 .jersey { width: 8.6%; color: var(--moss); }
 .jersey[data-active=true] { color: var(--jersey); }
@@ -84,7 +84,7 @@ figcaption { font: 700 1.3rem var(--display); padding: 1rem var(--gutter); backg
   .item:hover, nav button:enabled:hover { color: var(--apricot); }
   .light nav button:enabled:hover { color: var(--terracotta); }
   .stepper button:enabled:hover, [data-level]:enabled:hover, .user-tag:hover { background: var(--pine); }
-  .course-card:hover { background: var(--paper); }
+  .course-card:hover { background: #1d3835; }
 }
 @media (max-width: 1080px) {
   #menu { --gutter: 22px; }
@@ -109,7 +109,7 @@ figcaption { font: 700 1.3rem var(--display); padding: 1rem var(--gutter); backg
   header { padding-block: max(6px, env(safe-area-inset-top)); }
   .tools { gap: 0; }
   .user-tag { width: 44px; }
-  .user-tag span, nav button:last-child, [data-stage="2"] .logo { display: none; }
+  .user-tag span, nav button:last-child { display: none; }
   nav { gap: 1rem; }
   [data-stage="0"]::after { flex: none; height: clamp(145px, 27dvh, 320px); background-position: 70% 53%; }
   #menu main { display: block; order: 2; padding-bottom: env(safe-area-inset-bottom); }
@@ -121,5 +121,37 @@ figcaption { font: 700 1.3rem var(--display); padding: 1rem var(--gutter); backg
   .details { gap: .15rem; }
   .action-row button { font-size: 1rem; }
   .preview { height: 76px; }
-  [data-stage="1"] .logo { display: none; }
+  [data-stage="1"] .logo, [data-stage="2"] .logo { display: none; }
+}
+.training-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; margin-bottom: .9rem; }
+.training-head h1 { margin-bottom: 0; }
+.ftp-pill { font-size: .88rem; font-weight: 700; color: var(--apricot); white-space: nowrap; }
+.training-filters {
+  display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .6rem; margin-bottom: .6rem;
+  scrollbar-width: thin;
+}
+.training-filters button {
+  flex: none; min-height: 36px; padding: .35rem .78rem; border-radius: 999px;
+  background: var(--pine); color: var(--sage); font-size: .84rem; font-weight: 600;
+}
+.training-filters button[aria-selected=true] { background: var(--apricot); color: var(--forest); }
+.workout-list {
+  display: grid; gap: .55rem; max-height: min(48dvh, 430px); overflow-y: auto; padding-right: .25rem;
+}
+.workout-card {
+  width: 100%; text-align: left; display: grid; gap: .32rem;
+  padding: .8rem .9rem; border-radius: 4px; background: var(--pine); border: var(--outline);
+}
+.workout-card[aria-pressed=true] {
+  border-color: var(--apricot); box-shadow: inset 4px 0 var(--apricot); background: #1e3b38;
+}
+.workout-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; }
+.workout-card-head b { font-size: 1.02rem; color: var(--ivory); }
+.workout-card-head span { font-size: .82rem; color: var(--apricot); white-space: nowrap; }
+.workout-card small { font-size: .8rem; color: var(--sage); }
+.workout-card p { font-size: .84rem; color: var(--muted); line-height: 1.35; margin: 0; }
+.workout-card .workout-svg { width: 100%; height: 28px; margin-top: .2rem; }
+@media (hover: hover) {
+  .training-filters button:hover { color: var(--ivory); }
+  .workout-card:hover { background: #1d3835; }
 }

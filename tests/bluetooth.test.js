@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick, setTimeout as wait } from 'node:timers/promises'
-import { BluetoothHub } from '../src/devices/bluetooth.js'
+import { allDevicesRequestOptions, BluetoothHub, heartRateRequestOptions } from '../src/devices/bluetooth.js'
 import { FtmsControl } from '../src/devices/ftms.js'
 import { SensorSource } from '../src/devices/sensor-source.js'
-import { Ride } from '../src/simulation/ride.js'
+import { DemoSource, Ride } from '../src/simulation/ride.js'
 import { circuits } from '../src/simulation/circuits.js'
 
 class Characteristic extends EventTarget {
@@ -178,4 +178,26 @@ test('2ACC explicite sans simulation, lecture simple et estimation CSC indiquée
   assert.equal(source.read().estimated, true)
   assert.ok(source.read().power > 0)
   hub.remove(bike.id)
+})
+
+test('options cardio pour montres (Coros / GPS500) et mode démo avec cardio réel', async () => {
+  assert.ok(heartRateRequestOptions.filters.some(f => f.services?.includes(0x180d)))
+  assert.ok(heartRateRequestOptions.filters.some(f => f.namePrefix === 'COROS'))
+  assert.ok(heartRateRequestOptions.filters.some(f => f.namePrefix === 'GPS500'))
+  assert.equal(allDevicesRequestOptions.acceptAllDevices, true)
+  assert.ok(allDevicesRequestOptions.optionalServices.includes(0x180d))
+
+  const hub = new BluetoothHub()
+  const cardio = new Characteristic()
+  const watch = new Device('COROS GPS500', { 0x180d: { 0x2a37: cardio } })
+  const link = await hub.attach(watch)
+  assert.equal(link.bike, false)
+  assert.equal(link.hr, true)
+  assert.equal(hub.ready, false)
+
+  const demo = new DemoSource(200, () => hub.read().heartRate)
+  assert.notEqual(demo.read(1 / 60).heartRate, 148)
+  cardio.emit(0, 148)
+  assert.equal(demo.read(1 / 60).heartRate, 148)
+  hub.remove(watch.id)
 })

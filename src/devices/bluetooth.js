@@ -31,6 +31,22 @@ export const requestOptions = {
   optionalServices: services,
 }
 
+export const heartRateRequestOptions = {
+  filters: [
+    { services: [UUID.HEART_RATE] },
+    { namePrefix: 'COROS' }, { namePrefix: 'DECATHLON' }, { namePrefix: 'GPS500' }, { namePrefix: 'GPS 500' },
+    { namePrefix: 'KIPRUN' }, { namePrefix: 'KALENJI' }, { namePrefix: 'GARMIN' }, { namePrefix: 'POLAR' },
+    { namePrefix: 'WAHOO' }, { namePrefix: 'SUUNTO' }, { namePrefix: 'COOSPO' }, { namePrefix: 'MAGENE' },
+    { namePrefix: 'IGPSPORT' }, { namePrefix: 'HRM' }, { namePrefix: 'HR' },
+  ],
+  optionalServices: services,
+}
+
+export const allDevicesRequestOptions = {
+  acceptAllDevices: true,
+  optionalServices: services,
+}
+
 export function availability() {
   if (!globalThis.isSecureContext) return 'Pour le Bluetooth, ouvrez COL. en HTTPS ou sur localhost.'
   if (!globalThis.navigator?.bluetooth?.requestDevice) return 'Web Bluetooth est indisponible ici. Utilisez un navigateur compatible ou le mode démo.'
@@ -187,6 +203,10 @@ class Link {
     return this.profiles.has('ftms') || this.profiles.has('power') || this.profiles.has('csc')
   }
 
+  get hr() {
+    return this.profiles.has('hr') || Boolean(this.data.ftms?.heartRate)
+  }
+
   disconnect() {
     this.device.removeEventListener('gattserverdisconnected', this.onDrop)
     this.clear()
@@ -206,11 +226,11 @@ export class BluetoothHub extends EventTarget {
 
   change() { this.dispatchEvent(new Event('change')) }
 
-  async choose() {
+  async choose(options = requestOptions) {
     const reason = availability()
     if (reason) throw new Error(reason)
     // Appelé directement depuis le geste utilisateur.
-    const device = await navigator.bluetooth.requestDevice(requestOptions)
+    const device = await navigator.bluetooth.requestDevice(options)
     return this.attach(device)
   }
 
