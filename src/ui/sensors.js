@@ -86,7 +86,7 @@ export function sensorDialog(hub, { onClose, onDemo, onConnected, required = fal
     }
     list.hidden = !rows.size
     let hint = 'Réveillez le home trainer en pédalant, puis ajoutez vos appareils un à un.'
-    if (hub.ready) hint = 'Sans puissance mesurée, VeloSim affiche une estimation basée sur la vitesse ou la cadence.'
+    if (hub.ready) hint = 'Sans puissance mesurée, COL. affiche une estimation basée sur la vitesse ou la cadence.'
     else if (required || hub.links.size) hint = 'Pour rouler, ajoutez un home trainer, un capteur de puissance ou de vitesse et cadence.'
     setText(info, reason || hint)
   }

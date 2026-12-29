@@ -23,4 +23,4 @@ await writeFile(join(output, 'sw.js'), template
   .replace('__FILES__', JSON.stringify(files)))
 // Le lien direct évite d'ouvrir une version précédente encore en cache.
 await copyFile(join(output, 'index.html'), join(output, 'rouler.html'))
-console.log(`VeloSim hors ligne · ${files.length} fichiers · ${version}`)
+console.log(`COL. hors ligne · ${files.length} fichiers · ${version}`)

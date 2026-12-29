@@ -135,7 +135,7 @@ async function start() {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     const { RideRenderer } = await import('./world/renderer.js')
     renderer ??= new RideRenderer(canvas, options.quality)
-    ride = new Ride(route, { ...options, profile, autoPopulation: true }, options.demo ? new DemoSource() : new SensorSource(hub, options))
+    ride = new Ride(route, { ...options, profile, autoPopulation: menu.step !== 2 }, options.demo ? new DemoSource() : new SensorSource(hub, options))
     view.hidden = false
     menu.el.hidden = true
     renderer.start(ride)

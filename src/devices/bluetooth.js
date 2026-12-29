@@ -32,7 +32,7 @@ export const requestOptions = {
 }
 
 export function availability() {
-  if (!globalThis.isSecureContext) return 'Pour le Bluetooth, ouvrez VeloSim en HTTPS ou sur localhost.'
+  if (!globalThis.isSecureContext) return 'Pour le Bluetooth, ouvrez COL. en HTTPS ou sur localhost.'
   if (!globalThis.navigator?.bluetooth?.requestDevice) return 'Web Bluetooth est indisponible ici. Utilisez un navigateur compatible ou le mode démo.'
   return ''
 }

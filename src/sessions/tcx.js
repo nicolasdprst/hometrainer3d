@@ -32,7 +32,7 @@ export function exportTcx(record, data) {
   const file = new Blob([tcx(record, data)], { type: 'application/vnd.garmin.tcx+xml' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(file)
-  a.download = 'VeloSim-' + new Date(record.started_at).toISOString().slice(0, 19).replaceAll(':', '-') + '.tcx'
+  a.download = 'COL.-' + new Date(record.started_at).toISOString().slice(0, 19).replaceAll(':', '-') + '.tcx'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }

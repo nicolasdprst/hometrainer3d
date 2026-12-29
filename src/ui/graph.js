@@ -2,12 +2,12 @@ import { clamp } from '../math.js'
 import { duration, number } from './format.js'
 
 const charts = {
-  watts: ['Puissance', 'W', '#d2ff3f', 50],
-  cadence: ['Cadence', 'tr/min', '#69c5ff', 30],
-  speed: ['Vitesse', 'km/h', '#5ce2bf', 10],
-  heartRate: ['Cardio', 'bpm', '#ff8596', 50],
-  altitude: ['Altitude', 'm', '#c4a2ff', 10],
-  resistance: ['Résistance', '', '#ffc471', 5],
+  watts: ['Puissance', 'W', '#20574c', 50],
+  cadence: ['Cadence', 'tr/min', '#275886', 30],
+  speed: ['Vitesse', 'km/h', '#246258', 10],
+  heartRate: ['Cardio', 'bpm', '#a63937', 50],
+  altitude: ['Altitude', 'm', '#634e77', 10],
+  resistance: ['Résistance', '', '#84471f', 5],
 }
 const format = (key, n) => number(n, key === 'speed' || key === 'resistance' ? 1 : 0)
 const WIDTH = 880, HEIGHT = 202
@@ -96,8 +96,8 @@ export function drawGraph(element, points, summary, ftp, selected) {
       </linearGradient></defs>
       ${areas.map(s => `<path d="${s.path}L${s.end} ${HEIGHT}H${s.start}Z" fill="url(#chartFill)"/>`).join('')}` : ''}
       ${areas.map(s => `<path d="${s.path}" stroke="${color}" fill="none" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join('')}
-      ${keys.length === 1 ? ref(refs[key], '#d9e7fa', '5 7') : ''}
-      ${key === 'watts' && ftp ? ref(ftp, '#ffb762', '9 5') : ''}`
+      ${keys.length === 1 ? ref(refs[key], '#48615b', '5 7') : ''}
+      ${key === 'watts' && ftp ? ref(ftp, '#954325', '9 5') : ''}`
   }).join('')
   element.innerHTML = `
     <div class="chart-modes" role="group" aria-label="Courbes">
@@ -105,12 +105,12 @@ export function drawGraph(element, points, summary, ftp, selected) {
     </div>
     <div class="legend">${labels.map(l => `<span style="--key:${l.color}">${l.label} <small>${l.unit}</small></span>`).join('')}
       ${keys.length === 1 && refs[mode] != null ? `<span class="reference">Moy. ${format(mode,refs[mode])}</span>` : ''}
-      ${keys.includes('watts') && ftp ? `<span class="reference" style="--key:#ffb762">FTP ${Number(ftp)} W</span>` : ''}
+      ${keys.includes('watts') && ftp ? `<span class="reference" style="--key:#954325">FTP ${Number(ftp)} W</span>` : ''}
     </div>
     <div class="plot ${mode === 'duo' ? 'dual' : ''}" tabindex="0" role="slider" aria-label="Parcourir les mesures" aria-valuemin="0" aria-valuemax="${points.length-1}" aria-valuenow="0">
       ${labels.map(({ low, step, color }, side) => `<div class="y-ticks ${side ? 'axis-right' : ''}" style="color:${color}">${[4,3,2,1,0].map(i => '<small>' + (low+i*step) + '</small>').join('')}</div>`).join('')}
       <svg viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="none" aria-hidden="true">
-        ${[0,1,2,3,4].map(i => `<path d="M0 ${i*HEIGHT/4}h${WIDTH}" stroke="#c1d9ff26" stroke-dasharray="4 4"/>`).join('')}
+        ${[0,1,2,3,4].map(i => `<path d="M0 ${i*HEIGHT/4}h${WIDTH}" stroke="#29423d40" stroke-dasharray="4 4"/>`).join('')}
         ${lines}
       </svg>
       <div class="x-ticks">${[0,1,2,3,4].map(i => '<small>' + duration(i*maxTime/4) + '</small>').join('')}</div>

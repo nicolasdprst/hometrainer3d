@@ -5,11 +5,11 @@ import { icon } from './icons.js'
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 export const date = stamp => dateFormat.format(new Date(stamp))
 export const activityName = session => session.activity_type === 'elliptical' ? 'Elliptique' : 'Vélo'
-export const routeName = session => escape((session.workout_name || 'Roule libre').replace(/^VeloSim · /, ''))
+export const routeName = session => escape((session.workout_name || 'Roule libre').replace(/^(?:VeloSim|COL\.) · /, ''))
 const withUnit = (num, unit, decimals = 0) => num == null ? '—' : number(num, decimals) + ' <small>' + unit + '</small>'
 const row = (label, value) => `<div class="stat-line"><span>${label}</span><b>${value}</b></div>`
-export function metric(symbol, name, value) {
-  return `<div class="metric"><span>${icon(symbol)}${name}</span><b>${value}</b></div>`
+export function metric(name, value) {
+  return `<div class="metric"><span>${name}</span><b>${value}</b></div>`
 }
 
 export function status(item) {
@@ -28,12 +28,12 @@ export function status(item) {
 
 export function reportMetrics(s, gain) {
   return [
-    metric('Timer', 'Durée', duration(s.duration_seconds)),
-    metric('Route', 'Distance', withUnit(s.distance_meters / 1000, 'km', 2)),
-    metric('Zap', 'Puiss. moy.', withUnit(s.avg_power_watts, 'W')),
-    metric('Zap', 'Puiss. max.', withUnit(s.max_power_watts, 'W')),
-    metric('Activity', 'Cadence moy.', withUnit(s.avg_cadence_rpm, 'tr/min')),
-    gain == null ? metric('Flame', 'Énergie', withUnit(s.energy_kcal, 'kcal')) : metric('Mountain', 'Dénivelé', withUnit(gain, 'm D+')),
+    metric('Durée', duration(s.duration_seconds)),
+    metric('Distance', withUnit(s.distance_meters / 1000, 'km', 2)),
+    metric('Puiss. moy.', withUnit(s.avg_power_watts, 'W')),
+    metric('Puiss. max.', withUnit(s.max_power_watts, 'W')),
+    metric('Cadence moy.', withUnit(s.avg_cadence_rpm, 'tr/min')),
+    gain == null ? metric('Énergie', withUnit(s.energy_kcal, 'kcal')) : metric('Dénivelé', withUnit(gain, 'm D+')),
   ].join('')
 }
 

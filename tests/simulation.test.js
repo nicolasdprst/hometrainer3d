@@ -158,3 +158,14 @@ for (const route of circuits) {
     assert.ok(changed && drafting)
   })
 }
+
+test('peloton personnalisé et départ automatique indépendant des réglages manuels', () => {
+  const route = circuits[0]
+  const ride = settings => new Ride(route, { ...options, ...settings }, new DemoSource())
+  assert.equal(ride({ count: 0 }).bots.length, 0)
+  const manual = ride({ count: 6, level: 'race' })
+  assert.equal(manual.bots.length, 6)
+  for (const bot of manual.bots) near(bot.personalPace / bot.body, 3.6)
+  const automatic = ride({ count: 0, level: 'race', autoPopulation: true })
+  assert.deepEqual(automatic.bots, ride({ autoPopulation: true }).bots)
+})

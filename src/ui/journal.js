@@ -22,10 +22,10 @@ function historyStats(rows) {
     if (Date.parse(s.started_at) >= since) count++
   }
   return [
-    metric('History', 'Séances', rows.length), metric('Timer', 'Durée totale', duration(seconds)),
-    metric('Route', 'Distance', number(meters / 1000, 1) + ' <small>km</small>'),
-    metric('Zap', 'Puiss. moy.', number(watts / valid) + ' <small>W</small>'),
-    metric('CalendarDays', 'Sur 30 jours', count),
+    metric('Séances', rows.length), metric('Durée totale', duration(seconds)),
+    metric('Distance', number(meters / 1000, 1) + ' <small>km</small>'),
+    metric('Puiss. moy.', number(watts / valid) + ' <small>W</small>'),
+    metric('Sur 30 jours', count),
   ].join('')
 }
 
@@ -243,7 +243,7 @@ export class Journal {
     modal({
       title: 'Supprimer la séance ?',
       body: `<p>${routeName(summary)} · ${date(summary.started_at)}</p><p>${status === 'local' ?
-        'Cette séance sera supprimée de cet appareil.' : 'Cette action supprimera la séance et ses courbes dans VeloSim et Hometraine.'}</p>`,
+        'Cette séance sera supprimée de cet appareil.' : 'Cette action supprimera la séance et ses courbes dans COL. et Hometraine.'}</p>`,
       actions: [
         { label: 'Supprimer définitivement', style: 'destructive', run: async () => {
           try {

@@ -14,7 +14,7 @@ const pad = n => String(n).padStart(2, '0')
 
 function instrument(key, symbol, label, unit) {
   return `<div class="instrument ${key}" aria-label="${label}">
-    ${icon(symbol)}<strong data-value="${key}">—</strong><span>${unit}</span>
+    ${key === 'heartRate' ? icon(symbol) : ''}<strong data-value="${key}">—</strong><span>${unit}</span>
   </div>`
 }
 function control(action, symbol, title) {
@@ -29,7 +29,7 @@ export class Hud {
       <div class="ride-stack">
       <div class="telemetry ride-panel">
         <div class="watts">
-          <div class="power-label">${icon('Zap')} Puissance <small data-value="origin"></small></div>
+          <div class="power-label">Puissance <small data-value="origin"></small></div>
           <strong data-value="power">—</strong><span>W</span>
           <div class="power-extras">
             <span>Moy. <b data-value="average">—</b></span>
@@ -48,7 +48,7 @@ export class Hud {
         </div>
         <div class="draft" hidden>${icon('Wind')} Aspiration <span data-value="draft"></span></div>
       </div>
-      <div class="leaderboard ride-panel" aria-label="Classement autour de vous">
+      <div ${ride.bots.length ? "" : "hidden"} class="leaderboard ride-panel" aria-label="Classement autour de vous">
         <div class="rank-row leaderboard-title"><span>Cyclistes</span><span>W/kg</span><span>Écart</span></div>
         <div data-ranking="ahead"></div>
         <div class="rank-row leaderboard-player"><span>Vous</span><b data-ranking="player">—</b><span>—</span></div>
@@ -58,7 +58,7 @@ export class Hud {
       <div class="trip ride-panel">
         ${instrument('time', 'Timer', 'Durée', '')}
         ${instrument('distance', 'Route', 'Distance', 'km')}
-        ${instrument('gain', 'Mountain', 'Dénivelé positif', 'm')}
+        ${instrument('gain', 'Mountain', 'Dénivelé positif', 'm D+')}
       </div>
       <div class="navigation ride-panel">
         <div class="map-title">${ride.route.name}</div>
@@ -72,7 +72,7 @@ export class Hud {
       </div>
       <div class="race-message" role="status" hidden></div>
       ${demo ? `<div class="demo-control ride-panel">
-        <label for="demoW">${icon('Gamepad2')} Mode démo <output for="demoW"></output></label>
+        <label for="demoW">Mode démo <output for="demoW"></output></label>
         <div>
           ${control('less', 'Minus', 'Diminuer la puissance')}
           <input type="range" min="0" max="600" step="5" id="demoW" value="${ride.source.watts}" aria-label="Puissance démo en watts">
@@ -87,7 +87,7 @@ export class Hud {
     `
     this.fields = Object.fromEntries([...el.querySelectorAll('[data-value]')].map(e => [e.dataset.value, e]))
     this.notice = el.querySelector('.race-message')
-    this.updatePosition = createMap(ride.route, el.querySelector('.map-wrap'), [])
+    this.updatePosition = createMap(ride.route, el.querySelector('.map-wrap'), ride.bots.length <= 10 ? ride.bots : [])
     this.rankings = { ahead: el.querySelector('[data-ranking="ahead"]'), behind: el.querySelector('[data-ranking="behind"]') }
     if (demo) {
       this.range = el.querySelector('#demoW')

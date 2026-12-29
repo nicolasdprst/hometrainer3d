@@ -27,6 +27,7 @@ const clearance = 0.97
 
 export function botSpecs(options = {}, length) {
   const legacy = Number.isFinite(options.count) && options.populationSize == null && options.autoPopulation !== true
+  const target = legacy && levels.find(level => level.id === options.level)
   const requested = Math.round(options.populationSize ?? (legacy ? options.count : length / 210))
   const total = clamp(requested, legacy ? 0 : 12, 96)
   const seed = options.seed ?? 0x5e1b51
@@ -43,7 +44,7 @@ export function botSpecs(options = {}, length) {
     const line = startLines[index % startLines.length]
     return {
       index, type: type.id, mass: body + 8.5, distance, lane: lines[line], line, body,
-      personalPace: 205 * profile, phase: (1.43 * index + 0.82) % TAU,
+      personalPace: target ? target.power * body : 205 * profile, phase: (1.43 * index + 0.82) % TAU,
       jersey: jerseys[index % jerseys.length], crank: 2.8 * (index + 1),
       name: names[index % names.length] + (index < names.length ? '' : ' ' + String.fromCharCode(64 + Math.floor(index / names.length)) + '.'),
       decisionInterval: type.decision, simulationLevel: 'near', legacy, seed: state,

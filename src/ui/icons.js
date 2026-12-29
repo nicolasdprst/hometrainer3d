@@ -24,11 +24,8 @@ export function icon(name) {
 }
 
 export function logo() {
-  return `<span class="logo" aria-label="VeloSim">
-    <svg viewBox="0 0 62 44" fill="currentColor" aria-hidden="true">
-      <path d="M1 4h13l9 23L40 4h13L27 40H15L1 4Z"/>
-      <path d="M19 4h15l-10 14Z" opacity=".8"/>
-      <path d="M48 18h12L44 40H32Z"/>
-    </svg><span>Velo<span>Sim</span></span>
-  </span>`
+  return `<span class="logo" role="img" aria-label="COL."><svg viewBox="0 0 718 269" aria-hidden="true">
+    <path fill="currentColor" d="M219 33a133 133 0 1 0 0 202l-28-37a86 86 0 1 1 0-128ZM497 4h47v207h98v49H497Z"/><ellipse cx="347" cy="134" rx="109" ry="113" fill="none" stroke="currentColor" stroke-width="43"/><path d="M359 26C301 109 414 77 406 119S263 155 309 228" fill="none" stroke="currentColor" stroke-width="16"/>
+    <circle cx="690" cy="225" r="27" fill="var(--apricot)"/>
+  </svg></span>`
 }

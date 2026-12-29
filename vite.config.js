@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  base: './',
+  base: '/hometrainer3d/',
   // L'interface démarre immédiatement. Le moteur WebGL est chargé à la demande.
   build: {
     rollupOptions: {
