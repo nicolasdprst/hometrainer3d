@@ -39,9 +39,10 @@ function limb(first, second, base, tip, a, b, x, y, z) {
   orient(second, joint, tip, b)
 }
 
-function leg(bones, start, sign, phase, pelvis, standing) {
+function leg(bones, start, sign, phase, pelvis, standing, effort) {
   const shoe = bones[start + 2]
   const angle = -.15 + sign * .143 * Math.sin(phase + .58) - standing * .335
+    - .12 * effort * Math.max(0, Math.cos(phase - .5)) // le talon s’abaisse en poussant
   const c = Math.cos(angle), s = Math.sin(angle)
   shoe.position.set(sign * .1, BB[1] + sign * CRANK * Math.cos(phase), BB[2] - sign * CRANK * Math.sin(phase))
   shoe.rotation.x = angle
@@ -58,6 +59,7 @@ export class RiderPose {
     this.bones = bones
     this.detail = detail
     this.stand = this.sprint = this.coast = this.drink = this.sway = 0
+    this.strain = this.park = this.crank = 0
     this.nextDrink = 42
   }
 
@@ -92,6 +94,15 @@ export class RiderPose {
     const lower = reach * (1 - lift)
     const effort = clamp(cadence / 84, 0, 1.22)
     const beat = Math.sin(crank + .13) * effort
+    const strain = this.strain = damp(this.strain, clamp(watts / threshold, 0, 1.3), 1.2, dt)
+    // Roue libre : les manivelles se placent à l'horizontale.
+    const level = Math.PI / 2 + Math.round((crank - Math.PI / 2) / Math.PI) * Math.PI
+    this.park = damp(this.park, cadence < 5 ? level - crank : 0, 5, dt)
+    const pedal = this.crank = crank + this.park
+    // Coup d'œil par-dessus l'épaule, de temps en temps et hors effort.
+    const cycle = (time + (rider.phase || 0) * 7) % 23
+    const glance = this.detail && !strong && !this.drink && !coast && cycle < 1.8
+      ? Math.sin(Math.PI * cycle / 1.8) ** 2 : 0
     const breath = Math.sin(time * (rider.index == null ? 2.77 : 2.25) + (rider.phase || 0))
     const rock = beat * (.011 + .072 * stand + .026 * sprint)
     this.sway = rock
@@ -101,13 +112,16 @@ export class RiderPose {
       .179 - .105 * stand - .021 * sprint - .018 * lower)
     pelvis.rotation.z = -.37 * rock
     torso.position.copy(pelvis.position)
-    torso.rotation.set(.012 + climbing * .06 - .386 * sprint - .21 * coast - .385 * lower
+    torso.rotation.set(.012 + climbing * .06 - .386 * sprint - .3 * coast - .385 * lower
       + .123 * lift + .009 * breath + .014 * Math.cos(2 * crank) * effort,
     -.018 * Math.cos(crank) * effort - .105 * stand * beat + .095 * lift,
     -.32 * lean - .036 * beat - 1.64 * rock + .197 * lower + .053 * lift, 'ZXY')
     head.position.fromArray(HEAD).applyQuaternion(torso.quaternion).add(torso.position)
-    head.rotation.set(-.08 - .106 * sprint - .24 * lower + .19 * sip + .017 * breath,
-      clamp(-road.curve * speed * 1.8, -.33, .33) + .28 * lift + .026 * Math.sin(time * 1.71),
+    // La cage thoracique se gonfle plus fort quand l'effort monte.
+    const chest = breath * (.008 + .02 * strain)
+    torso.scale.set(1 + chest, 1, 1 + chest)
+    head.rotation.set(-.08 + .22 * coast - .09 * strain * strain - .106 * sprint - .24 * lower + .19 * sip + .017 * breath,
+      clamp(-road.curve * speed * 1.8, -.33, .33) + .28 * lift + .026 * Math.sin(time * 1.71) + 1.05 * glance,
       -.75 * rock - .22 * lean + .053 * sip, 'YXZ')
     if (this.detail) {
       // Le point supérieur du bidon rejoint la bouche. La main, elle,
@@ -120,12 +134,12 @@ export class RiderPose {
       bottle.position.z -= .085 * Math.sin(Math.PI * lift)
     }
     for (const sign of SIGNS) {
-      leg(bones, sign < 0 ? 5 : 8, sign, crank, pelvis, stand)
+      leg(bones, sign < 0 ? 5 : 8, sign, pedal, pelvis, stand, Math.min(1, strain) * Math.min(1, effort))
       const arm = sign < 0 ? 12 : 15
       shoulder.fromArray(SHOULDER)
       shoulder.x *= sign
       shoulder.applyQuaternion(torso.quaternion).add(torso.position)
-      const drop = smooth(sprint, sign < 0 ? .02 : .26, sign < 0 ? .78 : .98)
+      const drop = smooth(Math.max(sprint, coast), sign < 0 ? .02 : .26, sign < 0 ? .78 : .98)
       hand.set(sign * (GRIP[0] + drop * .008 + .04 * Math.sin(Math.PI * drop)),
         GRIP[1] - .14 * drop, GRIP[2] + .039 * drop)
       const grab = sign < 0 ? reach : 0

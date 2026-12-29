@@ -71,6 +71,12 @@ export function finishMaterial(material, kind, uniforms) {
   // Après les effets existants, pour ne pas fausser la détection des fenêtres.
   const shade = detail ? 'outgoingLight *= tone;\n' : ''
   material.onBeforeCompile = shader => {
+    if (kind === 'cyclist') {
+      shader.vertexShader = 'attribute float rough;\nvarying float vRough;\n' + shader.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRough = rough;')
+      shader.fragmentShader = 'varying float vRough;\n' + shader.fragmentShader
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vRough;')
+    }
     Object.assign(shader.uniforms, uniforms)
     if (kind === 'crowd') {
       // Encouragements : sautillement et bras levés, sans calcul côté CPU.

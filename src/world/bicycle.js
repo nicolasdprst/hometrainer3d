@@ -35,7 +35,7 @@ export function buildWheel(b, detail, trim) {
   const center = [0, 0, 0]
   const segments = detail ? 52 : 28
   ring(b, center, WHEEL_RADIUS - 0.014, 0.016, 0.014, black, segments)
-  ring(b, center, WHEEL_RADIUS - 0.051, 0.015, 0.029, 0x263344, segments)
+  ring(b, center, WHEEL_RADIUS - 0.055, 0.015, 0.035, 0x263344, segments)
   if (detail) {
     ring(b, center, WHEEL_RADIUS - 0.024, 0.0165, 0.0048, 0xac825b, segments)
     ring(b, center, WHEEL_RADIUS - 0.073, 0.009, 0.005, 0x101722, segments)
@@ -87,10 +87,12 @@ function handlebar(b, sign) {
 }
 
 export function buildBike(b, detail, trim) {
-  b.tube(BB, fork, 0.041, carbon, 9, 0.032)
-  b.tube(BB, topSeat, 0.027, carbon)
+  // Tubes profilés : section aplatie, comme un cadre aéro.
+  const aero = (a, z, w, d, w2 = w, d2 = d) => b.loft(a, z, [[0, w, d], [1, w2, d2]], carbon, 8)
+  aero(BB, fork, 0.027, 0.052, 0.022, 0.038)
+  aero(BB, topSeat, 0.019, 0.038)
   b.tube(topSeat, saddle, 0.019, black)
-  b.tube(topSeat, headset, 0.024, carbon, 8, 0.022)
+  aero(topSeat, headset, 0.019, 0.025, 0.022, 0.032)
   b.tube(fork, headset, 0.036, carbon)
   b.tube(headset, [0, 0.95, -0.36], 0.018, black)
   b.tube([0, 0.94, -0.36], [0, 0.954, -0.469], 0.018, carbon)
@@ -109,6 +111,16 @@ export function buildBike(b, detail, trim) {
   b.tube(lerp(BB, topSeat, 0.42), lerp(BB, topSeat, 0.54), 0.028, trim)
   b.tube(lerp(BB, fork, 0.65), lerp(BB, fork, 0.82), 0.037, trim)
   if (!detail) return
+
+  // Compteur GPS, gaines, étriers et dérailleur.
+  b.box([0, 0.975, -0.53], 0.052, 0.016, 0.078, black)
+  b.box([0, 0.984, -0.53], 0.042, 0.003, 0.06, 0x5fd0e8)
+  for (const s of SIGNS) {
+    const cable = [[s * 0.2, 0.93, -0.53], [s * 0.11, 0.875, -0.575], [s * 0.025, 0.82, -0.47]]
+    for (let i = 1; i < 3; i++) b.tube(cable[i - 1], cable[i], 0.0035, black, 4)
+  }
+  b.tube(add(REAR, [0.066, -0.02, 0]), [0.064, 0.19, 0.452], 0.013, alloy, 6, 0.008)
+  b.tube([0, 0.9, 0.2], [0, 0.955, 0.19], 0.012, black, 6)
 
 // Le bidon amovible suit la main du cycliste.
   for (const side of SIGNS) {

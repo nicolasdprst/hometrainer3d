@@ -1,5 +1,5 @@
 import {
-  Bone, Box3, DoubleSide, Group, MeshStandardMaterial, Skeleton,
+  Bone, Box3, DoubleSide, Float32BufferAttribute, Group, MeshStandardMaterial, Skeleton,
   SkinnedMesh, Sphere, Vector3,
 } from 'three'
 import { clamp, damp } from '../math.js'
@@ -28,6 +28,8 @@ function buildHead(b, kit, detail) {
   }
   if (detail) {
     b.tube([-.026, -.048, -.099], [.026, -.048, -.099], .0038, 0x8c493c, 6)
+    b.oval([0, -.083, -.064], [.042, .03, .034], skin, 8, 5)
+    for (const s of SIGNS) b.tube([s * .014, .05, -.097], [s * .062, .046, -.08], .005, 0x2a1d19, 5)
     for (const sign of SIGNS) {
       b.tube([.091*sign, .019, -.043], [.092*sign, .009, .034], .005, kit.jersey, 6)
       b.oval([sign*.046, .016, -.095], [.04, .023, .017], 0x26718a, 8)
@@ -89,6 +91,16 @@ function buildUpperBody(b, kit, detail) {
       const v = (s, t) => back(dir * s, t, .142 - s * s * 1.53)
       b.quad(v(0, 0.513), v(0.021, 0.513), v(0.084, 0.742), v(0.047, 0.742), stripe)
     }
+    // Dossard épinglé et son numéro.
+    const plate = (x, t, lift = 0) => back(x, t, .145 + lift - x * x * 1.6)
+    const patch = (x, t, w, h, c, lift) => b.quad(plate(x - w, t, lift), plate(x + w, t, lift),
+      plate(x + w, t + h, lift), plate(x - w, t + h, lift), c)
+    patch(-.04, .36, .04, .14, white, 0)
+    patch(.04, .36, .04, .14, white, 0)
+    patch(-.045, .385, .007, .09, black, .003)
+    for (const t of [.385, .425, .465]) patch(.025, t, .028, .012, black, .003)
+    patch(.047, .385, .007, .09, black, .003)
+
     b.quad(back(0.058, 0.584, 0.141), back(0.086, 0.584, 0.141),
       back(0.126, 0.74, 0.127), back(0.099, 0.74, 0.131), stripe)
   }
@@ -158,7 +170,13 @@ function buildLeg(b, kind, kit, detail) {
       [0.67, 0.069, 0.074, bib], [0.676, 0.066, 0.071, skin], [.757, .062, .069, tint(skin, .85)], [.84, .052, .061, skin],
       [0.95, 0.048, 0.054, skin], [1.035, 0.039, 0.04, skin],
     ], bib, detail ? 14 : 9)
+    if (detail) {
+      for (const s of SIGNS) b.oval([s * .028, thigh * .79, -.025], [.031, .075, .033], skin, 8, 6)
+    }
   } else if (kind === 'shin') {
+    if (detail) {
+      for (const s of SIGNS) b.oval([s * .017, shin * .27, .032], [.028, .088, .031], skin, 8, 6)
+    }
     b.oval(origin, [0.051, 0.055, 0.057], skin, 10)
     b.loft(origin, [0, shin, 0], [
       [0, 0.046, 0.048], [0.15, 0.052, 0.054, skin, 0, 0.01], [0.31, 0.049, 0.055, skin, 0, 0.016],
@@ -210,7 +228,23 @@ export function cyclistGeometry(kit, detail = true) {
   if (detail) buildBottle(b, kit)
   b.joint = 19
   buildPelvis(b, detail, kit)
-  return b.geometry()
+  const geometry = b.geometry()
+  geometry.setAttribute('rough', new Float32BufferAttribute(roughness(b), 1))
+  return geometry
+}
+
+// Carbone et métal brillants, pneus et tissus mats, visière presque lisse.
+function roughness(b) {
+  return Array.from({ length: b.vertices.length / 3 }, (_, v) => {
+    const bone = b.bones[v * 4]
+    const [r, g, blue] = b.colors.slice(v * 3, v * 3 + 3)
+    const light = 0.21 * r + 0.72 * g + 0.07 * blue
+    if (bone < 4 || bone === 18) return light < 0.008 ? 0.92 : 0.32
+    if (bone === 11 && blue > r * 4) return 0.12
+    if (bone === 11 && light < 0.03) return 0.3
+    if (bone === 7 || bone === 10) return 0.38
+    return r > g * 1.3 && g > blue ? 0.58 : 0.84
+  })
 }
 
 export class Cyclist {
@@ -246,7 +280,7 @@ export class Cyclist {
     this.lean = damp(this.lean, clamp(angle, -0.38, 0.38), 5, dt)
     this.mesh.rotation.z = -this.lean + this.pose.update(rider, dt, time, this.lean)
     for (const bone of this.wheels) bone.rotation.x = -wheel
-    this.crank.rotation.x = -crank
+    this.crank.rotation.x = -this.pose.crank
   }
 
   dispose() {
