@@ -35,6 +35,10 @@ function noiseGrid(width, height, random) {
 function cloudTexture() {
   const rand = randomSeed(4235)
   const grids = [1, 2, 4, 8, 16, 32, 64].map(k => noiseGrid(13 * k, 6 * k, rand))
+  // Grilles séparées : le canal rouge (formes, chaussée, pluie) reste identique.
+  const puffs = [8, 16, 32].map(k => noiseGrid(13 * k, 6 * k, rand))
+  const wisps = [1, 2, 4].map(k => noiseGrid(9 * k, 34 * k, rand))
+  const bend = noiseGrid(17, 9, rand)
   const texture = paintedTexture(1536, 384, (ctx, w, h) => {
     const image = ctx.createImageData(w, h)
     for (let y = 0; y < h; y++) {
@@ -44,7 +48,13 @@ function cloudTexture() {
         for (let i = 0; i < grids.length; i++) n += grids[i](u, v) * 0.51 ** i
         const j = (y * w + x) * 4
         image.data[j] = clamp((n - 0.79) * 1.65, 0, 1) * 255
-        image.data[j + 1] = image.data[j + 2] = image.data[j]
+        let puff = 0, wisp = 0
+        for (let i = 0; i < 3; i++) {
+          puff += Math.abs(puffs[i](u, v) - 0.5) * 2 * 0.56 ** i
+          wisp += wisps[i](u, v + bend(u, v) * 0.22) * 0.55 ** i
+        }
+        image.data[j + 1] = clamp(puff * 0.9, 0, 1) * 255
+        image.data[j + 2] = clamp((wisp / 1.85 - 0.48) * 3.2, 0, 1) * 255
         image.data[j + 3] = 255
       }
     }
@@ -189,7 +199,9 @@ function skyDome(u, horizon, alpine) {
       void main() {
         vec3 d = normalize(direction);
         float h = max(0., d.y);
-        float u = atan(d.z,d.x) / 6.2831853 + .5;
+        // Sans couture : on garde la coordonnée dont la dérivée ne saute pas.
+        float u1 = atan(d.z,d.x) / 6.2831853 + .5, u2 = fract(u1 + .5) - .5;
+        float u = fwidth(u1) <= fwidth(u2) + 1e-5 ? u1 : u2;
         float v = asin(h) * .63662;
         vec3 sky = mix(uSkyLow,uSkyHigh,smoothstep(.0,.42,h));
         sky = mix(sky,uSkyTop,smoothstep(.27,.93,h));
@@ -202,13 +214,39 @@ function skyDome(u, horizon, alpine) {
           float star = 1.-smoothstep(.0,.22,length(fract(pos)-.5));
           sky += smoothstep(.3,1.,uNight)*step(.978,seed)*star*smoothstep(.035,.19,h)*.79;
         }
+        float dusk = (1.-smoothstep(.08,.45,uSun.y)) * (1.-uNight) * (1.-.75*uOvercast);
+        // Côté soleil : horizon doré. À l'opposé : bande rosée (ceinture de Vénus).
+        float facing = dot(normalize(d.xz+1e-4), normalize(uSun.xz+1e-4))*.5+.5;
+        float low = 1.-smoothstep(.0,.3,h);
+        sky += vec3(.16,.06,-.03)*dusk*low*pow(facing,4.);
+        sky = mix(sky, vec3(.66,.52,.68), dusk*(1.-facing)*.3*smoothstep(.02,.1,h)*low);
+
         vec2 st = vec2(u + uClock * .00029, pow(v,.69) + .21);
-        float n = texture2D(uNoise,st).r;
-        float light = texture2D(uNoise,st + vec2(.003,.011)).r;
-        float edge = smoothstep(.49,.61,n+.4*uOvercast);
-        vec3 cloud = mix(uSkyLow*.88,uCloudColor,.26+.74*smoothstep(.16,.67,n-light+.24)+.17*glow);
-        cloud *= 1.-uOvercast*(.36-.36*n);
-        sky = mix(sky,cloud,smoothstep(.022,.115,h)*(.76*edge+.23*n)*(1.-smoothstep(.73,1.,h)));
+        vec4 base = texture2D(uNoise, st);
+        // Second échantillon décalé vers le soleil : faces éclairées et ombrées.
+        float su = atan(uSun.z,uSun.x) / 6.2831853 + .5;
+        vec2 toSun = vec2((fract(su-u+.5)-.5)*3., asin(clamp(uSun.y,0.,1.))*.63662 - v + .12);
+        vec4 lit = texture2D(uNoise, st + normalize(toSun)*vec2(.0045,.02));
+
+        // Cirrus en altitude, visibles surtout par ciel dégagé.
+        float cirrus = lit.b * smoothstep(.1,.3,h) * (1.-smoothstep(.6,.95,h)) * (1.-uOvercast);
+        vec3 highCloud = mix(uCloudColor, uHalo, dusk*.6);
+        sky = mix(sky, highCloud, cirrus*mix(.24,.08,uNight));
+
+        // Contours bourgeonnants : le détail ronge les bords, pas le cœur.
+        float cover = base.r + .4*uOvercast;
+        float shape = cover + (base.g-.42)*.22*(1.-smoothstep(.58,.8,cover));
+        float density = smoothstep(.47,.66,shape);
+        float shade = clamp((base.r - lit.r)*2.6 + (base.g - lit.g)*.35 + .55, 0., 1.);
+        vec3 shadowed = mix(uSkyLow*.86, uSkyHigh, .3);
+        vec3 bright = mix(uCloudColor, uHalo, dusk*facing*.55);
+        vec3 cloud = mix(shadowed, bright, shade);
+        cloud *= 1. - .16*smoothstep(.65,.95,shape);
+        // Liseré lumineux des bords minces face au soleil.
+        cloud += uHalo * pow(a,14.) * (1.-density) * (1.-uOvercast) * mix(.75,.2,uNight);
+        cloud *= 1.-uOvercast*(.36-.36*base.r);
+        float fade = smoothstep(.022,.115,h)*(1.-smoothstep(.73,1.,h));
+        sky = mix(sky, cloud, fade*(.9*density + .14*base.r));
         sky += (uHalo*(.23*pow(a,48.)+.37*pow(a,620.)) + vec3(1.,.98,.93)*smoothstep(.99967,.99987,a))
           * (1.-smoothstep(.18,.91,uOvercast));
         float my = alpine ? (d.y+.27)/.78 : d.y*3.125;

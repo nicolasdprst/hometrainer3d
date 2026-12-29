@@ -86,6 +86,7 @@ export function roadMaterials(anisotropy) {
     asphalt: new MeshLambertMaterial({ ...opts, map: road }),
     stone: new MeshLambertMaterial({ ...opts, map: masonry }),
     solid: new MeshLambertMaterial(opts),
+    crowd: new MeshLambertMaterial(opts),
     nature: new MeshLambertMaterial({ ...opts, flatShading: true }),
   }
 }

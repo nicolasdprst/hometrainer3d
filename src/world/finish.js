@@ -1,8 +1,10 @@
+import { aerial, fragmentHead, surface, vertexBody, vertexHead } from './detail.js'
+
 // Étalonnage léger intégré aux matériaux. Pas de rendu intermédiaire
 // plein écran, la profondeur et le lissage restent ceux de la scène.
 const declarations = `
   uniform vec2 uPixel;
-  uniform float uNight, uRain, uSnow;
+  uniform float uNight, uRain, uSnow, uOvercast;
   uniform vec3 uSun, uSkyHigh;
   uniform sampler2D uNoise;
 `
@@ -65,10 +67,21 @@ export function finishMaterial(material, kind, uniforms) {
   ` : ''
   const effects = kind === 'asphalt' ? road : kind === 'cyclist' ? cyclist : scenery + windows
   material.customProgramCacheKey = () => 'velosim-' + kind
+  const detail = surface[kind]
+  // Après les effets existants, pour ne pas fausser la détection des fenêtres.
+  const shade = detail ? 'outgoingLight *= tone;\n' : ''
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms)
-    shader.fragmentShader = declarations + shader.fragmentShader
-      .replace('#include <opaque_fragment>', effects + '\n#include <opaque_fragment>')
-      .replace('#include <fog_fragment>', grade + '\n#include <fog_fragment>')
+    if (kind === 'crowd') {
+      // Encouragements : sautillement et bras levés, sans calcul côté CPU.
+      shader.vertexShader = 'attribute vec4 wave;\nuniform float uClock;\n' + shader.vertexShader
+        .replace('#include <begin_vertex>',
+          '#include <begin_vertex>\n transformed += wave.xyz * (wave.w < 0. ? step(.975, fract(uClock*.31 - wave.w)) : sin(uClock*7. + wave.w));')
+    }
+    shader.vertexShader = vertexHead + shader.vertexShader.replace('#include <project_vertex>', vertexBody)
+    shader.fragmentShader = declarations + fragmentHead + shader.fragmentShader
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (detail ?? ''))
+      .replace('#include <opaque_fragment>', effects + shade + '\n#include <opaque_fragment>')
+      .replace('#include <fog_fragment>', grade + aerial)
   }
 }

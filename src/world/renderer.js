@@ -7,6 +7,7 @@ import { clamp, damp } from '../math.js'
 import { Cyclist } from './cyclist.js'
 import { finishMaterial } from './finish.js'
 import { Landscape } from './landscape.js'
+import { Runners } from './runners.js'
 import { Atmosphere, paintedTexture } from './sky.js'
 
 const views = [
@@ -63,6 +64,7 @@ export class RideRenderer {
     if (quality === this.quality) return
     this.quality = quality
     this.atmosphere?.quality(quality)
+    if (this.atmosphere) this.atmosphere.uniforms.uDetail.value = quality === 'high' ? 1 : 0
     this.landscape?.quality(quality)
     this.fit()
   }
@@ -73,7 +75,10 @@ export class RideRenderer {
     this.atmosphere = new Atmosphere(this.scene, this.quality, ride.route.id)
     this.landscape = new Landscape(this.scene, ride.route, this.quality, Math.min(8, this.gl.capabilities.getMaxAnisotropy()))
     const { uniforms } = this.atmosphere
+    uniforms.uDetail = { value: this.quality === 'high' ? 1 : 0 }
     for (const [kind, mat] of Object.entries(this.landscape.materials)) finishMaterial(mat, kind, uniforms)
+    this.runners = new Runners(this.scene, ride.route)
+    finishMaterial(this.runners.material, 'runner', uniforms)
     this.player = new Cyclist()
     finishMaterial(this.player.mesh.material, 'cyclist', uniforms)
     this.followers = ride.bots.map(bot => {
@@ -146,6 +151,7 @@ export class RideRenderer {
     this.atmosphere.setSky(this.ride.climate)
     this.landscape.update(rider.distance)
     this.player.update(rider, dt, time)
+    this.runners.update(rider.distance, time)
     const visibleDistance = Math.min(240, 2.2 / this.scene.fog.density)
     for (const { bot, model, shadow } of this.followers) {
       const meters = gap(rider.distance, bot.distance, route.length)
@@ -168,6 +174,8 @@ export class RideRenderer {
   end() {
     this.ride = null
     this.player?.dispose()
+    this.runners?.dispose()
+    this.runners = null
     for (const { model, shadow } of this.followers ?? []) {
       model.dispose()
       shadow.geometry.dispose()

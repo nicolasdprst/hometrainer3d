@@ -2,8 +2,10 @@ import { TAU, clamp, mix } from '../math.js'
 import { point, up, tint } from './geometry.js'
 import { rail, reflector, chevron } from './road.js'
 import { around, pick, clump, grasses, boulder, shrub } from './vegetation.js'
+import { keepClear } from './crowd.js'
 import { house } from './architecture.js'
 
+const BANDS = { alpine: [4.46, 5.86, 8, 13, 21, 28, 35, 42], forest: [4.46, 6.5, 11, 19, 31, 43, 53] }
 const autumn = [0xe29b2f, 0xd46528, 0xcd4b24, 0xffc33b, 0x9eae39, 0x718936]
 const green = [0x345d43, 0x315845, 0x476c4a, 0x244d40]
 const rock = [0x827e7e, 0x726f76, 0x8e8881, 0x98989e]
@@ -63,10 +65,19 @@ function slope(route, s, p, side, w, alpine) {
   return mix(height, Math.min(height, 313 - p.y), taper * taper)
 }
 
+export function highlandGround(route, s, side, w) {
+  const p = route.at(s), alpine = route.id === 'alpine'
+  const bands = BANDS[alpine ? 'alpine' : 'forest']
+  let i = 0
+  while (i < bands.length - 2 && bands[i + 1] < w) i++
+  return mix(slope(route, s, p, side, bands[i], alpine), slope(route, s, p, side, bands[i + 1], alpine),
+    (w - bands[i]) / (bands[i + 1] - bands[i]))
+}
+
 export function highlandSector({ route, from, to, index, rand, nature, solid, high }) {
   const alpine = route.id === 'alpine'
   const step = (to - from) / 18
-  const bands = alpine ? [4.46, 5.86, 8, 13, 21, 28, 35, 42] : [4.46, 6.5, 11, 19, 31, 43, 53]
+  const bands = BANDS[alpine ? 'alpine' : 'forest']
   const at = (p, s, side, w, lift = 0) => point(p, w * side, slope(route, s, p, side, w, alpine) + lift)
   const snow = route.at(from).y > 1790
   for (const side of [-1, 1]) {
@@ -87,11 +98,12 @@ export function highlandSector({ route, from, to, index, rand, nature, solid, hi
       if (i % 4 === 1 && Math.abs(p.curve) > 0.009 && side === -Math.sign(p.curve)) chevron(solid, p, side)
       const radius = alpine && side > 0 ? 0.89 + rand() * 3.65 : 0.24 + rand() * 1.03
       const w = 5.18 + radius * 1.67
-      boulder(nature, rand, at(p, s, side, w), radius, pick(rock, rand), alpine ? 1.1 + rand() : 0.62)
-      if (snow) {
+      if (!keepClear(route, s)) boulder(nature, rand, at(p, s, side, w), radius, pick(rock, rand), alpine ? 1.1 + rand() : 0.62)
+      const busy = keepClear(route, s)
+      if (snow && !busy) {
         const size = 0.63 + 1.19 * rand()
         clump(nature, rand, at(p, s, side, 5.73, -0.32), size, size * 0.63, size * 1.38, 0xe6f1ff)
-      } else {
+      } else if (!snow) {
         for (let k = 0; k < (high ? 5 : 2); k++) {
           const dist = s + rand() * step
           const row = route.at(dist)
@@ -105,7 +117,7 @@ export function highlandSector({ route, from, to, index, rand, nature, solid, hi
             nature.tier = 0
           }
         }
-        if (!alpine && !lakeside && rand() < 0.68) shrub(nature, rand, at(p, s, side, 5.4), rand() + 0.42, false, false)
+        if (!alpine && !lakeside && !busy && rand() < 0.68) shrub(nature, rand, at(p, s, side, 5.4), rand() + 0.42, false, false)
       }
     }
     const trees = alpine ? (snow ? 4 : 15) : (high ? 54 : 31)
@@ -114,6 +126,7 @@ export function highlandSector({ route, from, to, index, rand, nature, solid, hi
       const p = route.at(s)
       if ((!alpine && side < 0 && p.y < 327) || (cabin && Math.abs(s - (from + to) / 2) < 6.1)) continue
       const w = 5.83 + rand() ** 1.64 * (alpine ? 31 : side > 0 ? 42 : 27)
+      if (w < 10 && keepClear(route, s)) continue
       const foot = at(p, s, side, w, -0.36)
       const h = alpine ? (snow ? 3.1 : 7.6) + rand() * 5 : 8.45 + rand() * 8.63
       if (alpine || rand() < 0.31) fir(nature, rand, foot, h, snow)

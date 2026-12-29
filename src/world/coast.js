@@ -1,6 +1,7 @@
 import { clamp, mix, TAU } from '../math.js'
 import { point, tint } from './geometry.js'
 import { chevron, parapet, rail, reflector } from './road.js'
+import { inParking, keepClear } from './crowd.js'
 import { boulder, cypress, grasses, pick, shrub, stonePine } from './vegetation.js'
 import { house, lighthouse, sailboat } from './architecture.js'
 
@@ -39,6 +40,16 @@ function edge(route, s) {
   return { left, right, cliff }
 }
 
+export function coastGround(route, s, side, w) {
+  const points = edge(route, s)[side < 0 ? 'left' : 'right']
+  const p = route.at(s)
+  const lateral = v => Math.abs((v[2] - p.z) * p.dx - (v[0] - p.x) * p.dz)
+  let i = 0
+  while (i < points.length - 2 && lateral(points[i + 1]) < w) i++
+  const a = lateral(points[i]), b = lateral(points[i + 1])
+  return mix(points[i][1], points[i + 1][1], clamp((w - a) / (b - a), 0, 1)) - p.y
+}
+
 export function coastSector({ route, from, to, index, rand, nature, solid, stone, high }) {
   const count = 16
   const step = (to - from) / count
@@ -73,22 +84,25 @@ export function coastSector({ route, from, to, index, rand, nature, solid, stone
         0.6 + 2.9 * rand(), pick(rock, rand))
     }
     const roadside = i % 4 === 1 || rand() < 0.42
-    if (roadside) {
+    const busy = keepClear(route, s)
+    if (roadside && !busy) {
       shrub(nature, rand, point(b, -4.99 - rand(), -0.27), 0.46 + rand() * 0.73,
         i % 4 === 1 || rand() < 0.43, high)
     }
-    if (rand() > 0.13) {
+    if (rand() > 0.13 && !busy) {
       const width = 0.68 + rand() * 1.65
       boulder(nature, rand, point(a, 5.03 + width * 1.58, 0.17), width, pick(limestone, rand), cliff + 0.33)
     }
-    if (cliff > 0.43 && !village) {
+    if (cliff > 0.43 && !village && !busy) {
       const size = 2.2 + 3.42 * rand()
       boulder(nature, rand, point(a, 8.1 + size, 1.81 * cliff), size,
         pick(limestone, rand), 0.72 + 1.07 * rand())
     }
     const distance = 4.93 + 1.5 * rand()
-    shrub(nature, rand, point(a, distance, (distance - 4.83) * 0.24),
-      0.37 + rand() * 0.82, rand() > 0.64, high)
+    if (!busy) {
+      shrub(nature, rand, point(a, distance, (distance - 4.83) * 0.24),
+        0.37 + rand() * 0.82, rand() > 0.64, high)
+    }
     for (let k = 0; k < (high ? 6 : 3); k++) {
       const v = route.at(s - rand() * step)
       grasses(nature, rand, point(v, 4.19 + rand() * 0.81, -0.028), 0.13 + rand() * 0.34,
@@ -123,6 +137,7 @@ export function coastSector({ route, from, to, index, rand, nature, solid, stone
     const p = route.at(mix(from, to, (i + 0.31 + rand() * 0.39) / n))
     const dist = 5.78 + 2.94 * rand()
     const foot = point(p, dist, Math.max(0, dist - 6.1) * 0.6 * cliff)
+    if (inParking(route, mix(from, to, (i + 0.5) / n))) continue
     if (rand() > 0.3 || i === 0) stonePine(nature, rand, foot, 6.21 + rand() * 4.81, high)
     else cypress(nature, rand, foot, 5.39 + rand() * 5.24)
   }
