@@ -38,7 +38,7 @@ try {
       const t0 = performance.now()
       renderer.setQuality(quality)
       const route = circuits[index]
-      const ride = new Ride(route, { body: 75, bike: 9, count, level: 'sport' }, new DemoSource(220))
+      const ride = new Ride(route, { body: 75, bike: 9, populationSize: count }, new DemoSource(220))
       // Avancer l'horloge indépendamment du parcours pour comparer les rendus
       // au même emplacement, avec ou sans dix vélos visibles.
       ride.time = seconds

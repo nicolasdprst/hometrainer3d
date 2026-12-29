@@ -101,6 +101,24 @@ test('résultats indépendants de la fréquence de rendu', () => {
 })
 
 for (const route of circuits) {
+  test(route.name + ' · à 8 W/kg, dépassement et progression sans double intégration', () => {
+    const ride = new Ride(route, options, new DemoSource(600))
+    const first = ride.bots[0]
+    assert.ok(first.distance > 0)
+    for (let i = 0; i < 60 * 45; i++) {
+      ride.step(TICK)
+      for (const bot of ride.bots) {
+        const dx = bot.distance - bot.previous
+        assert.ok(dx >= 0 && dx <= (bot.speed + .1) * TICK)
+      }
+      if (ride.rider.distance >= first.distance) {
+        assert.ok(Math.abs(first.lane - ride.rider.lane) >= .97)
+        return
+      }
+    }
+    assert.fail('Le premier cycliste reste hors de portée')
+  })
+
   test(route.name + ' · les dix autres cyclistes démarrent en mouvement sur toute la boucle', () => {
     const { bots } = new Ride(route, { ...options, count: 10 }, new DemoSource())
     const segments = bots.map((bot, i) => (bots[(i + 1) % bots.length].distance - bot.distance + route.length) % route.length)

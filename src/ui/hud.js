@@ -1,5 +1,6 @@
 import { zoneIndex, ZONES } from '../sessions/analytics.js'
 import { clamp } from '../math.js'
+import { gap } from '../simulation/peloton.js'
 import { icon } from './icons.js'
 import { duration, number, rangeFill, setText, slope } from './format.js'
 import { createMap, profile } from './charts.js'
@@ -25,6 +26,7 @@ export class Hud {
     this.el = el
     this.ride = ride
     el.innerHTML = `
+      <div class="ride-stack">
       <div class="telemetry ride-panel">
         <div class="watts">
           <div class="power-label">${icon('Zap')} Puissance <small data-value="origin"></small></div>
@@ -45,6 +47,13 @@ export class Hud {
           <span><b data-value="calories"></b> kcal</span>
         </div>
         <div class="draft" hidden>${icon('Wind')} Aspiration <span data-value="draft"></span></div>
+      </div>
+      <div class="leaderboard ride-panel" aria-label="Classement autour de vous">
+        <div class="rank-row leaderboard-title"><span>Cyclistes</span><span>W/kg</span><span>Écart</span></div>
+        <div data-ranking="ahead"></div>
+        <div class="rank-row leaderboard-player"><span>Vous</span><b data-ranking="player">—</b><span>—</span></div>
+        <div data-ranking="behind"></div>
+      </div>
       </div>
       <div class="trip ride-panel">
         ${instrument('time', 'Timer', 'Durée', '')}
@@ -78,7 +87,8 @@ export class Hud {
     `
     this.fields = Object.fromEntries([...el.querySelectorAll('[data-value]')].map(e => [e.dataset.value, e]))
     this.notice = el.querySelector('.race-message')
-    this.updatePosition = createMap(ride.route, el.querySelector('.map-wrap'), ride.bots)
+    this.updatePosition = createMap(ride.route, el.querySelector('.map-wrap'), [])
+    this.rankings = { ahead: el.querySelector('[data-ranking="ahead"]'), behind: el.querySelector('[data-ranking="behind"]') }
     if (demo) {
       this.range = el.querySelector('#demoW')
       this.range.oninput = () => this.setPower(this.range.valueAsNumber)
@@ -140,6 +150,23 @@ export class Hud {
     fields.draft.parentElement.hidden = rider.draft < 0.035
     setText(fields.draft, '−' + number(rider.draft * 100) + ' %')
     this.updatePosition(rider)
+    this.updateLeaderboard(rider)
+  }
+
+  updateLeaderboard(rider) {
+    const length = this.ride.route.length
+    const riders = this.ride.bots.map(bot => ({ bot, delta: gap(rider.distance, bot.distance, length) }))
+    const row = ({ bot, delta }) => {
+      const meters = Math.abs(delta)
+      const distance = meters >= 1000 ? number(meters / 1000, 2) + ' km'
+        : number(meters, meters < 10 ? 1 : 0) + ' m'
+      return `<div class="rank-row"><span><i style="background:#${bot.jersey.toString(16).padStart(6, '0')}"></i>${bot.name}</span><b>${number(bot.watts / bot.body, 1)}</b><span>${distance}</span></div>`
+    }
+    // Ahead is shown from the furthest visible rider to the nearest one,
+    // so the list reads like the road order toward the player.
+    this.rankings.ahead.innerHTML = riders.filter(item => item.delta >= 0).sort((a, b) => a.delta - b.delta).slice(0, 2).reverse().map(row).join('') || '<div class="rank-empty">—</div>'
+    this.rankings.behind.innerHTML = riders.filter(item => item.delta < 0).sort((a, b) => b.delta - a.delta).slice(0, 2).map(row).join('') || '<div class="rank-empty">—</div>'
+    setText(this.el.querySelector('[data-ranking="player"]'), this.ride.metrics.power == null ? '—' : number(rider.watts / rider.body, 1))
   }
 
   message(text) {

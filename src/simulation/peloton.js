@@ -7,30 +7,46 @@ export const levels = [
   { id: 'race', name: 'Course', power: 3.6 },
 ]
 
+export const profileTypes = [
+  { id: 'beginner', power: .78, mass: 78, variation: .045, decision: 1.8 },
+  { id: 'casual', power: .94, mass: 74, variation: .06, decision: 1.2 },
+  { id: 'sporty', power: 1.08, mass: 72, variation: .09, decision: .8 },
+  { id: 'experienced', power: 1.22, mass: 76, variation: .11, decision: .6 },
+  { id: 'fast', power: 1.38, mass: 70, variation: .13, decision: .45 },
+]
+
 export const jerseys = [0xff5b41, 0x07c2f0, 0xf0f6ff, 0xac70ff, 0xff9f1e,
   0x16d89f, 0xf14b94, 0x4685ff, 0xf7cb49, 0x02afb5]
+const names = ['Léa', 'Hugo', 'Nora', 'Malo', 'Inès', 'Adam', 'Zoé', 'Noé', 'Lou', 'Jules', 'Mia', 'Sacha']
 
 // Repères latéraux en mètres. L'interpolation est continue entre deux files.
 const lines = [-2.55, -1.4, -0.25, 0.9, 2.05]
 const startLines = [2, 4, 3, 1, 4, 4, 2, 2, 3, 3]
-const minGap = 2.24
+const minGap = 2.32
 const clearance = 0.97
 
-export function botSpecs({ count = 0, level = 'sport' }, length) {
-  const pace = levels.find(item => item.id === level) ?? levels[1]
-  const total = clamp(count, 0, 10)
-  const spacing = length / Math.max(1, total)
-  // Un premier vélo visible en amont et des intervalles irréguliers
-  // sur la totalité de la boucle, sans téléportation une fois en route.
-  return startLines.slice(0, total).map((line, index) => {
-    const jitter = 0.145 * Math.sin(index * 3.87)
-    const distance = 43 + spacing * (index + jitter)
-    const body = [66, 74, 81, 69, 62, 78, 71, 65, 75, 82][index]
-    const profile = [0.96, 1.06, 0.98, 1.09, 0.89, 1.04, 0.95, 1.08, 0.91, 1.01][index]
+export function botSpecs(options = {}, length) {
+  const legacy = Number.isFinite(options.count) && options.populationSize == null && options.autoPopulation !== true
+  const requested = Math.round(options.populationSize ?? (legacy ? options.count : length / 210))
+  const total = clamp(requested, legacy ? 0 : 12, 96)
+  const seed = options.seed ?? 0x5e1b51
+  let state = seed >>> 0
+  const random = () => ((state = Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296
+  const spacing = length / total
+  return Array.from({ length: total }, (_, index) => {
+    // Low-discrepancy base positions plus deterministic clusters and gaps.
+    const cluster = index % 9 < 3 ? (random() - .5) * spacing * .42 : (random() - .5) * spacing * .16
+    const distance = legacy ? 43 + spacing * index : [28, 61, length - 42, length - 86][index] ?? spacing * (index - 2) + cluster
+    const type = profileTypes[Math.min(profileTypes.length - 1, Math.floor(random() ** 1.7 * profileTypes.length))]
+    const body = type.mass + (random() - .5) * 14
+    const profile = type.power * (0.94 + random() * .12)
+    const line = startLines[index % startLines.length]
     return {
-      index, mass: body + 8.5, distance, lane: lines[line], line, body,
-      personalPace: pace.power * body * profile, phase: (1.43 * index + 0.82) % TAU,
-      jersey: jerseys[index], crank: 2.8 * (index + 1),
+      index, type: type.id, mass: body + 8.5, distance, lane: lines[line], line, body,
+      personalPace: 205 * profile, phase: (1.43 * index + 0.82) % TAU,
+      jersey: jerseys[index % jerseys.length], crank: 2.8 * (index + 1),
+      name: names[index % names.length] + (index < names.length ? '' : ' ' + String.fromCharCode(64 + Math.floor(index / names.length)) + '.'),
+      decisionInterval: type.decision, simulationLevel: 'near', legacy, seed: state,
     }
   })
 }
@@ -128,23 +144,61 @@ export function preparePack(pack) {
     rider.home = rider.line = lines.indexOf(rider.lane)
     rider.nextDecision = 0
     rider.hold = 0
+    rider.previous = rider.distance
+    rider.neighbors = []
   }
+}
+
+function levelFor(rider, player, length) {
+  if (rider.legacy) return rider.simulationLevel = 'near'
+  const distance = Math.abs(gap(rider.distance, player.distance, length))
+  const old = rider.simulationLevel
+  // Hysteresis prevents visible quality changes at a boundary.
+  rider.simulationLevel = distance < (old === 'near' ? 42 : 34) ? 'near'
+    : distance < (old === 'mid' ? 145 : 130) ? 'mid' : 'far'
+  return rider.simulationLevel
 }
 
 // Même physique pour tout le monde. Les décisions de dépassement anticipent
 // les vitesses relatives. Le dernier garde-fou borne le déplacement de ce
 // pas, même en cas d'arrêt brutal ou d'arrivée d'un autre tour.
 export function advancePack(pack, route, time, dt) {
+  const player = pack[0]
+  const ordered = pack.ordered ??= pack.slice()
   for (const rider of pack) {
-    if (rider.personalPace) effort(rider, time)
     rider.previous = rider.distance
-    chooseLine(rider, pack, route.length, time)
-    steer(rider, pack, route.length, dt)
+    rider.position = rider.distance - route.length * Math.floor(rider.distance / route.length)
+    rider.neighbors.length = 0
+    if (rider !== player) {
+      levelFor(rider, player, route.length)
+      if (time >= (rider.nextEffort ?? 0) || rider.simulationLevel === 'near') {
+        effort(rider, time)
+        rider.nextEffort = time + (rider.simulationLevel === 'far' ? .5 : .1)
+      }
+    }
+  }
+  ordered.sort((a, b) => a.position - b.position)
+  // Fenêtre circulaire, joueur compris. Conserver les positions du début du pas.
+  for (let i = 0; i < ordered.length; i++) {
+    const rider = ordered[i]
+    for (let j = i + 1; j < i + ordered.length; j++) {
+      const other = ordered[j % ordered.length]
+      const ahead = other.position - rider.position + (j >= ordered.length ? route.length : 0)
+      if (ahead > 80) break
+      rider.neighbors.push(other)
+      other.neighbors.push(rider)
+    }
+  }
+  for (const rider of pack) {
+    const neighbors = rider.neighbors
+    chooseLine(rider, neighbors, route.length, time)
+    steer(rider, neighbors, route.length, dt)
   }
   for (const rider of pack) {
     rider.draft = 0
     let leader = null, headway = Infinity
-    for (const other of pack) {
+    const neighbors = rider.neighbors
+    for (const other of neighbors) {
       if (rider === other) continue
       const meters = gap(rider.previous, other.previous, route.length)
       if (meters <= 0) continue

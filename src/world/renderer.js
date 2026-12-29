@@ -81,7 +81,8 @@ export class RideRenderer {
     finishMaterial(this.runners.material, 'runner', uniforms)
     this.player = new Cyclist()
     finishMaterial(this.player.mesh.material, 'cyclist', uniforms)
-    this.followers = ride.bots.map(bot => {
+    this.followers = []
+    this.createFollower = bot => {
       const kit = {
         jersey: bot.jersey,
         stripe: [0x18202d, 0x153871, 0xe84135, 0xffffff][bot.index % 4],
@@ -97,7 +98,7 @@ export class RideRenderer {
       model.root.add(shadow)
       this.scene.add(model.root)
       return { bot, model, shadow }
-    })
+    }
     this.shadow = new Mesh(new PlaneGeometry(0.88, 2.64), this.contact)
     this.shadow.rotation.x = -Math.PI / 2
     this.player.root.add(this.shadow)
@@ -153,15 +154,30 @@ export class RideRenderer {
     this.player.update(rider, dt, time)
     this.runners.update(rider.distance, time)
     const visibleDistance = Math.min(240, 2.2 / this.scene.fog.density)
-    for (const { bot, model, shadow } of this.followers) {
+    for (const entry of this.followers) {
+      entry.model.root.visible = false
+      entry.bot = null
+    }
+    for (const bot of this.ride.bots) {
       const meters = gap(rider.distance, bot.distance, route.length)
+      if (meters <= -3.2 || meters >= visibleDistance) continue
       // Effacer progressivement les vélos qui passeraient entre le joueur
       // et l'objectif, sans modifier leur position physique.
       const close = Math.abs(rider.lane - bot.lane) < 0.82
       const alpha = clamp((meters + (close ? 1.94 : 3.2)) / 1.76, 0, 1)
-      model.root.visible = meters < visibleDistance && alpha > 0.02
-      if (!model.root.visible) continue
-      model.mesh.material.opacity = alpha
+      if (alpha <= .02) continue
+      // Les couleurs du maillot, du casque et de la peau se répètent tous les 20 vélos.
+      const kit = bot.index % 20
+      let entry = this.followers.find(slot => !slot.bot && slot.kit === kit)
+      if (!entry) {
+        entry = this.createFollower(bot)
+        entry.kit = kit
+        this.followers.push(entry)
+      }
+      entry.bot = bot
+      const { model, shadow } = entry
+      model.root.visible = true
+      model.mesh.material.opacity = alpha * clamp((visibleDistance - meters) / 30, 0, 1)
       model.mesh.castShadow = meters < 42 && alpha > 0.64
       shadow.visible = meters < 44 && alpha > 0.55
       model.update(bot, dt, time)
@@ -181,6 +197,7 @@ export class RideRenderer {
       shadow.geometry.dispose()
     }
     this.followers = []
+    this.createFollower = null
     this.shadow?.geometry.dispose()
     this.landscape?.dispose()
     this.atmosphere?.dispose()

@@ -1,7 +1,9 @@
 import { clamp } from './math.js'
 
 export const defaults = {
-  body: 75, bike: 9, quality: 'high', intensity: 70, wheel: 2105, count: 4, level: 'sport', circuit: 'riviera',
+  body: 75, bike: 9, quality: 'high', intensity: 70, wheel: 2105, circuit: 'riviera',
+  // Legacy keys are intentionally accepted below, but are no longer part of the UI.
+  count: 4, level: 'sport',
 }
 
 const key = 'velosim.preferences.1'

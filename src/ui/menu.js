@@ -2,11 +2,9 @@ import { icon, logo } from './icons.js'
 import { number } from './format.js'
 import { profile } from './charts.js'
 import { inFullscreen } from '../platform.js'
-import { clamp } from '../math.js'
-import { levels, jerseys } from '../simulation/peloton.js'
 import { circuits } from '../simulation/circuits.js'
 
-const stages = ['Équipement', 'Circuit', 'Peloton']
+const stages = ['Équipement', 'Circuit']
 const limits = { body: [25, 250, 1], bike: [3, 60, 0.5] }
 const unit = symbol => '<span class="unit">' + symbol + '</span>'
 
@@ -93,52 +91,10 @@ function choose(options) {
       </div>
       <div class="action-row">
         <button class="secondary-button" data-step="0">${icon('ArrowLeft')} Retour</button>
-        <button class="primary" data-action="group">Choisir le peloton ${icon('ArrowRight')}</button>
+        <button class="primary" data-action="start">Démarrer la sortie ${icon('Play')}</button>
       </div>
     </section>`
 }
-
-function jersey(shade, active) {
-  return `<svg class="jersey" viewBox="0 0 34 36" aria-hidden="true" style="--jersey: #${shade.toString(16).padStart(6, '0')}" data-active="${active}">
-    <path d="M12 3 6 6 1 16 7 19 9 16 8 32H26L25 16 27 19 33 16 28 6 22 3Q17 10 12 3Z"
-      fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-    <path d="M12 3 17 10 22 3M17 10V33M2 14 8 17M26 17 32 14" stroke="#071626" stroke-opacity=".42" stroke-width="1.7" fill="none"/>
-  </svg>`
-}
-
-function peloton(options) {
-  const course = circuits.find(route => route.id === options.circuit) ?? circuits[0]
-  return `<section class="main-column pack">
-    <div class="overline">${icon('Route')} ${course.name} · ${number(course.length / 1000, 1)} km</div>
-    <h1>Votre peloton</h1>
-    <div class="glass pack-count">
-      <div class="stepper">
-        <span class="pack-label">${icon('UsersRound')}Cyclistes virtuels</span>
-        <button data-count="-1" aria-label="Retirer un cycliste">${icon('Minus')}</button>
-        <output id="count" aria-label="Nombre de cyclistes virtuels">${options.count}</output>
-        <button data-count="1" aria-label="Ajouter un cycliste">${icon('Plus')}</button>
-      </div>
-      <div class="jerseys">${jerseys.map((shade, i) => jersey(shade, i < options.count)).join('')}</div>
-    </div>
-    <fieldset class="levels">
-      <legend>Niveau du peloton</legend>
-      <div class="pace">
-      ${levels.map((level, i) =>
-        `<button data-level="${level.id}" aria-pressed="${options.level === level.id}" class="glass">
-          <span class="bars" aria-hidden="true">${[0, 1, 2].map(n => '<i class="' + (n <= i ? 'on' : '') + '"></i>').join('')}</span>
-          <b>${level.name}</b>
-          <span>${number(level.power, 1)} W/kg</span>
-        </button>`).join('')}
-      </div>
-    </fieldset>
-    <div class="action-row">
-      <button data-step="1" class="secondary-button" aria-label="Retour aux circuits">${icon('ArrowLeft')}</button>
-      <button class="primary" data-action="start">Démarrer la sortie ${icon('Play')}</button>
-    </div>
-  </section>`
-}
-
-
 
 export class Menu {
   constructor(el, options, action, save, hub, library) {
@@ -155,12 +111,11 @@ export class Menu {
   show(step) {
     const options = this.options
     this.step = step
-    const html = step === 1 ? choose(options) : step === 2 ? peloton(options) : home(options)
+    const html = step === 1 ? choose(options) : home(options)
     this.el.hidden = false
     this.el.dataset.stage = step
     this.el.innerHTML = `${header(step)}<main>${html}</main>`
     this.el.scrollTop = 0
-    if (step === 2) this.updatePack()
     this.refreshSensors()
     this.updateAccount()
     for (const input of this.el.querySelectorAll('[data-weight]')) {
@@ -208,30 +163,13 @@ export class Menu {
     this.save()
   }
 
-  updatePack() {
-    const { level, count } = this.options
-    this.el.querySelector('#count').value = count
-    this.el.querySelector('[data-count="-1"]').disabled = count <= 0
-    this.el.querySelector('[data-count="1"]').disabled = count >= 10
-    this.el.querySelectorAll('.jersey').forEach((el, i) => { el.dataset.active = i < count })
-    this.el.querySelector('.levels').disabled = count === 0
-    this.el.querySelector('.levels legend').textContent = count ? 'Niveau du peloton' : 'Sortie en solo'
-    for (const choice of this.el.querySelectorAll('[data-level]')) {
-      choice.setAttribute('aria-pressed', level === choice.dataset.level)
-    }
-  }
 
   handle(button) {
     if (!button) return
     const { step, circuit, adjust, delta, action, count, level } = button.dataset
     if (step !== undefined) this.show(Number(step))
     else if (adjust) this.setWeight(adjust, this.options[adjust] + Number(delta) * limits[adjust][2])
-    else if (count || level) {
-      if (count) this.options.count = clamp(this.options.count + Number(count), 0, 10)
-      if (level) this.options.level = level
-      this.updatePack()
-      this.save()
-    } else if (circuit) {
+    else if (circuit) {
       this.options.circuit = circuit
       for (const card of this.el.querySelectorAll('[data-circuit]')) card.setAttribute('aria-pressed', card === button)
       this.save()

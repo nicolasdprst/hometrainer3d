@@ -135,7 +135,7 @@ async function start() {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     const { RideRenderer } = await import('./world/renderer.js')
     renderer ??= new RideRenderer(canvas, options.quality)
-    ride = new Ride(route, { ...options, profile }, options.demo ? new DemoSource() : new SensorSource(hub, options))
+    ride = new Ride(route, { ...options, profile, autoPopulation: true }, options.demo ? new DemoSource() : new SensorSource(hub, options))
     view.hidden = false
     menu.el.hidden = true
     renderer.start(ride)
@@ -187,7 +187,6 @@ function handle(action) {
       if (!options.demo && !hub.ready) openSensors(true)
       else menu.show(1)
       break
-    case 'group': menu.show(2); break
     case 'start': start(); break
     case 'full':
       fullScreen(!inFullscreen()).then(ok => { if (!ok) toast('Plein écran indisponible dans ce navigateur') })
