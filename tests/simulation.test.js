@@ -169,3 +169,40 @@ test('peloton personnalisé et départ automatique indépendant des réglages ma
   const automatic = ride({ count: 0, level: 'race', autoPopulation: true })
   assert.deepEqual(automatic.bots, ride({ autoPopulation: true }).bots)
 })
+
+test('IA du peloton · prise de roue, relais, attaque et explosion', () => {
+  const route = circuits[0]
+  const demo = new DemoSource(320)
+  const ride = new Ride(route, { ...options, autoPopulation: true }, demo)
+  const bot = ride.bots.find(b => b.type === 'sporty' || b.type === 'experienced')
+  assert.ok(bot)
+  ride.rider.distance = 100
+  ride.rider.speed = 11
+  bot.distance = 94
+  bot.speed = 11
+  bot.lane = ride.rider.lane
+  bot.line = ride.rider.line
+  const tactics = new Set()
+  for (let i = 0; i < 60 * 35; i++) {
+    ride.step(TICK)
+    tactics.add(bot.tactic)
+  }
+  assert.ok(tactics.has('wheel') || tactics.has('relay'))
+
+  // En forçant un rythme trop élevé, l'endurance baisse jusqu'à l'explosion.
+  bot.stamina = 0.08
+  bot.tactic = 'wheel'
+  bot.tacticUntil = 0
+  bot.blownUntil = 0
+  bot.distance = ride.rider.distance - 4
+  bot.speed = ride.rider.speed
+  bot.lane = ride.rider.lane
+  bot.line = ride.rider.line
+  demo.watts = 340
+  for (let i = 0; i < 60 * 8; i++) {
+    ride.step(TICK)
+    if (bot.tactic === 'blown') break
+  }
+  assert.equal(bot.tactic, 'blown')
+  assert.ok(bot.watts < bot.personalPace * 0.7)
+})

@@ -35,13 +35,17 @@ export function botSpecs(options = {}, length) {
   const random = () => ((state = Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296
   const spacing = length / total
   return Array.from({ length: total }, (_, index) => {
-    // Low-discrepancy base positions plus deterministic clusters and gaps.
-    const cluster = index % 9 < 3 ? (random() - .5) * spacing * .42 : (random() - .5) * spacing * .16
-    const distance = legacy ? 43 + spacing * index : [28, 61, length - 42, length - 86][index] ?? spacing * (index - 2) + cluster
+    // Regroupements réalistes en pelotons (6 coureurs) pour autoPopulation.
+    const groupSize = 6
+    const groupIndex = Math.floor(index / groupSize)
+    const inGroup = index % groupSize
+    const groupBase = groupIndex * spacing * groupSize
+    const autoDistance = [28, 34, 40, length - 38][index] ?? (groupBase + inGroup * (3.6 + random() * 2.2) + (random() - 0.5) * 1.2) % length
+    const distance = legacy ? 43 + spacing * index : autoDistance
     const type = profileTypes[Math.min(profileTypes.length - 1, Math.floor(random() ** 1.7 * profileTypes.length))]
     const body = type.mass + (random() - .5) * 14
     const profile = type.power * (0.94 + random() * .12)
-    const line = startLines[index % startLines.length]
+    const line = legacy ? startLines[index % startLines.length] : (inGroup % 2 === 0 ? 3 : 2)
     return {
       index, type: type.id, mass: body + 8.5, distance, lane: lines[line], line, body,
       personalPace: target ? target.power * body : 205 * profile, phase: (1.43 * index + 0.82) % TAU,
@@ -52,14 +56,81 @@ export function botSpecs(options = {}, length) {
   })
 }
 
-function effort(bot, time) {
+function effort(bot, time, player, length, dt) {
   const { phase, personalPace, road, index, speed } = bot
   const tempo = 0.061 * Math.sin(time / 7.3 + phase) + 0.084 * Math.sin(time / 21.3 + 2.5 * phase)
   const attack = 0.18 * Math.max(0, Math.sin(time / 13.8 + phase * 2)) ** 6
   const relief = clamp(road.grade * 0.017, -0.26, 0.085)
   const coasting = speed > 15.1 && road.grade < -4.4
-  bot.watts = coasting ? 0 : personalPace * (1 + tempo + attack + relief)
-  bot.cadence = coasting ? 0 : (78 + index % 4 * 3 + 35 * tempo - 1.24 * road.grade) * Math.min(1, speed / 3)
+
+  if (coasting) {
+    bot.watts = 0
+    bot.cadence = 0
+    bot.stamina = Math.min(1, bot.stamina + dt * 0.05)
+    return
+  }
+
+  let watts = personalPace * (1 + tempo + attack + relief)
+  let cadence = (78 + index % 4 * 3 + 35 * tempo - 1.24 * road.grade) * Math.min(1, speed / 3)
+
+  if (bot.simulationLevel === 'near' && !bot.legacy && player) {
+    if (time < bot.blownUntil) {
+      bot.tactic = 'blown'
+      watts = personalPace * 0.56
+      cadence = 62 * Math.min(1, speed / 3)
+    } else {
+      const toPlayer = gap(bot.distance, player.distance, length)
+      if (bot.tactic === 'blown') bot.tactic = 'cruise'
+
+      // Attaque dans les côtes pour les profils grimpeurs / expérimentés
+      if (road.grade > 3.2 && bot.stamina > 0.55 &&
+          (bot.type === 'experienced' || bot.type === 'fast' || bot.type === 'sporty') &&
+          time >= bot.tacticUntil && Math.sin(time / 10.5 + phase * 1.7) > 0.72) {
+        bot.tactic = 'attack'
+        bot.tacticUntil = time + 7 + (index % 4) * 1.5
+      }
+
+      if (bot.tactic === 'attack' && time < bot.tacticUntil) {
+        watts = personalPace * (1.28 + 0.08 * Math.sin(time * 2 + phase))
+        cadence = 88 * Math.min(1, speed / 3)
+      } else if (bot.tactic === 'relay' && time < bot.tacticUntil) {
+        watts = personalPace * (toPlayer > -4.5 ? 1.19 : 1.10)
+        cadence = 85 * Math.min(1, speed / 3)
+      } else if (bot.type !== 'beginner' && bot.stamina > 0.04 && player.speed > 5 &&
+          toPlayer > 1.8 && toPlayer < 16 && player.watts > personalPace * 0.85) {
+        bot.draftTime += dt
+        if (bot.draftTime > 7 && bot.stamina > 0.62 && index % 3 !== 0 &&
+            (bot.type === 'sporty' || bot.type === 'experienced' || bot.type === 'fast')) {
+          bot.tactic = 'relay'
+          bot.tacticUntil = time + 9
+          bot.draftTime = 0
+          watts = personalPace * 1.19
+        } else {
+          bot.tactic = 'wheel'
+          const chase = player.watts * (0.94 - bot.draft * 0.25) + (toPlayer - 3.6) * 12
+          watts = clamp(chase, personalPace * 0.75, personalPace * 1.38)
+        }
+      } else {
+        bot.draftTime = Math.max(0, bot.draftTime - dt * 0.5)
+        if (time >= bot.tacticUntil) bot.tactic = 'cruise'
+      }
+    }
+
+    const ratio = watts / personalPace
+    if (ratio > 1.1) {
+      bot.stamina = Math.max(0, bot.stamina - ((ratio - 1.08) ** 2) * dt * 0.55)
+    } else {
+      bot.stamina = Math.min(1, bot.stamina + (1.05 - Math.min(1.05, ratio)) * dt * 0.045)
+    }
+    if (bot.stamina <= 0.04 && time >= bot.blownUntil) {
+      bot.blownUntil = time + 14
+      bot.tactic = 'blown'
+      watts = personalPace * 0.56
+    }
+  }
+
+  bot.watts = watts
+  bot.cadence = cadence
 }
 
 // Écart signé par le trajet le plus court, y compris au passage de la ligne.
@@ -88,12 +159,12 @@ function freeLine(rider, lane, pack, length) {
     if (rider === other || !occupies(other, lane)) continue
     const distance = gap(rider.distance, other.distance, length)
     const closing = (rider.speed - other.speed) * Math.sign(distance)
-    if (Math.abs(distance) < 3.6 + Math.max(0, closing) * 2.7) return false
+    if (Math.abs(distance) < 3.0 + Math.max(0, closing) * 2.1) return false
   }
   return true
 }
 
-function chooseLine(rider, pack, length, time) {
+function chooseLine(rider, pack, length, time, player) {
   if (rider.lane !== lines[rider.line] || time < rider.nextDecision) return
   rider.nextDecision = time + 0.24
   let pass = false
@@ -101,8 +172,8 @@ function chooseLine(rider, pack, length, time) {
     if (rider === other || !occupies(other, rider.line)) continue
     const distance = gap(rider.distance, other.distance, length)
     const closing = rider.speed - other.speed
-    if (distance > 0 && distance < 3.65 + Math.max(0, closing) * 2.45 &&
-        (closing > 0.29 || (distance < 3.25 && rider.watts > other.watts + 5))) {
+    if (distance > 0 && distance < 4.4 + Math.max(0, closing) * 2.4 &&
+        (closing > 0.2 || (distance < 3.6 && rider.watts > other.watts + 5))) {
       pass = true
       break
     }
@@ -112,6 +183,31 @@ function chooseLine(rider, pack, length, time) {
     for (const side of [-1, 1]) {
       if (freeLine(rider, rider.line + side, pack, length)) { target += side; break }
     }
+  } else if (rider !== player && !rider.legacy && rider.simulationLevel !== 'far') {
+    let desired = null
+    if (rider.tactic === 'blown') {
+      desired = lines.length - 1
+    } else if (rider.tactic === 'wheel' || rider.tactic === 'relay') {
+      desired = player.line
+    } else {
+      // File indienne à haute vitesse, ou peloton compact à 2 de front (files 2 et 3).
+      let closestAhead = null, bestGap = 15
+      for (const other of pack) {
+        if (other === rider) continue
+        const d = gap(rider.distance, other.distance, length)
+        if (d > 2.4 && d < bestGap) {
+          bestGap = d
+          closestAhead = other
+        }
+      }
+      if (closestAhead && rider.speed > 10.2) desired = closestAhead.line
+      else if (closestAhead && bestGap < 7) desired = rider.index % 2 === 0 ? 3 : 2
+      else if (time > rider.hold) desired = rider.home
+    }
+    if (desired != null && desired !== rider.line) {
+      const adjacent = rider.line + Math.sign(desired - rider.line)
+      if (freeLine(rider, adjacent, pack, length)) target = adjacent
+    }
   } else if (time > rider.hold && rider.line !== rider.home) {
     const adjacent = rider.line + Math.sign(rider.home - rider.line)
     if (freeLine(rider, adjacent, pack, length)) target = adjacent
@@ -120,7 +216,7 @@ function chooseLine(rider, pack, length, time) {
     rider.from = rider.lane
     rider.fraction = 0
     rider.line = target
-    rider.hold = time + 6.8
+    rider.hold = time + 5.5
   }
 }
 
@@ -147,6 +243,11 @@ export function preparePack(pack) {
     rider.hold = 0
     rider.previous = rider.distance
     rider.neighbors = []
+    rider.stamina = 1
+    rider.blownUntil = 0
+    rider.draftTime = 0
+    rider.tactic = 'cruise'
+    rider.tacticUntil = 0
   }
 }
 
@@ -173,7 +274,8 @@ export function advancePack(pack, route, time, dt) {
     if (rider !== player) {
       levelFor(rider, player, route.length)
       if (time >= (rider.nextEffort ?? 0) || rider.simulationLevel === 'near') {
-        effort(rider, time)
+        const stepDt = rider.simulationLevel === 'near' ? dt : (rider.simulationLevel === 'mid' ? 0.1 : 0.5)
+        effort(rider, time, player, route.length, stepDt)
         rider.nextEffort = time + (rider.simulationLevel === 'far' ? .5 : .1)
       }
     }
@@ -192,7 +294,7 @@ export function advancePack(pack, route, time, dt) {
   }
   for (const rider of pack) {
     const neighbors = rider.neighbors
-    chooseLine(rider, neighbors, route.length, time)
+    chooseLine(rider, neighbors, route.length, time, player)
     steer(rider, neighbors, route.length, dt)
   }
   for (const rider of pack) {

@@ -228,7 +228,7 @@
   font-size: .79em; font-weight: 680;
   display: flex; padding-top: .75em; border-top: 1px solid #ffffff29;
   align-items: center; justify-content: space-between;
-  color: var(--sage); gap: .29em;
+  color: #42d998; gap: .29em;
 }
 .conditions-line {
   display: flex; justify-content: center; align-items: center; gap: .55em;

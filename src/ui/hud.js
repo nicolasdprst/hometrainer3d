@@ -175,7 +175,10 @@ export class Hud {
     setText(fields.time, duration(time))
     setText(fields.lap, 1 + Math.floor(rider.distance / route.length))
     fields.draft.parentElement.hidden = rider.draft < 0.035
-    setText(fields.draft, '−' + number(rider.draft * 100) + ' %')
+    if (rider.draft >= 0.035) {
+      const gainKmh = rider.speed * 3.6 * (1 - (1 - rider.draft) ** (1 / 3))
+      setText(fields.draft, `+${number(gainKmh, 1)} km/h (−${number(rider.draft * 100)} %)`)
+    }
     this.updatePosition(rider)
     this.updateLeaderboard(rider)
   }
