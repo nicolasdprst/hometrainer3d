@@ -7,7 +7,3 @@ test-results/
 .vite/
 *.log
 .DS_Store
-
-/public/col-assets/
-
-/COL-assets/
