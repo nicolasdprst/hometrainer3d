@@ -1,13 +1,12 @@
-// Avatar à l'arrêt. Rendu à la demande uniquement, pour ménager la batterie.
 import {
   CircleGeometry, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial,
   PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer,
 } from 'three'
 import { Cyclist } from './cyclist.js'
 
-const still = {
+const preview = {
   road: { x: 0, y: 0, z: 0, dx: 0, dz: -1, grade: 0, curve: 0 },
-  crank: 0.9, wheel: 0, speed: 0, cadence: 0, watts: 0, body: 75, mass: 84,
+  crank: Math.PI / 2, wheel: 0, speed: 0, cadence: 66, watts: 145, body: 75, mass: 84,
 }
 
 export class Showroom {
@@ -21,6 +20,8 @@ export class Showroom {
     const sun = new DirectionalLight(0xfff0d8, 2.6)
     sun.position.set(2, 4, 2)
     sun.castShadow = true
+    sun.shadow.normalBias = .008
+    sun.shadow.bias = -.0002
     this.floor = new Mesh(new CircleGeometry(1.05, 64), new MeshStandardMaterial({ color: 0x29443f }))
     this.floor.rotation.x = -Math.PI / 2
     this.floor.receiveShadow = true
@@ -32,17 +33,54 @@ export class Showroom {
       if (e.key === 'ArrowLeft') this.turn(-0.2)
       if (e.key === 'ArrowRight') this.turn(0.2)
     }
+    this.pedalling = { ...preview }
+    this.time = 3
+    this.motion = matchMedia('(prefers-reduced-motion: reduce)')
+    this.sync = () => {
+      cancelAnimationFrame(this.frame)
+      this.last = undefined
+      if (this.visible && !document.hidden && !this.motion.matches && this.rider?.root.parent) {
+        this.frame = requestAnimationFrame(this.tick)
+      }
+    }
+    this.tick = now => {
+      this.frame = requestAnimationFrame(this.tick)
+      this.last ??= now
+      if (now - this.last < 1000 / 30 - 1) return
+      const dt = Math.min(.08, (now - this.last) / 1000)
+      this.last = now
+      this.time += dt
+      const delta = dt * this.pedalling.cadence * Math.PI / 30
+      this.pedalling.crank += delta
+      this.pedalling.wheel += delta * 2.5
+      this.rider.update(this.pedalling, dt, this.time)
+      this.turn(0)
+    }
+    this.visibility = new IntersectionObserver(([entry]) => {
+      this.visible = entry.isIntersecting
+      this.sync()
+    })
+    this.visibility.observe(canvas)
+    this.motion.addEventListener('change', this.sync)
+    document.addEventListener('visibilitychange', this.sync)
     this.observer = new ResizeObserver(() => this.draw())
     this.observer.observe(canvas)
   }
 
   setKit(kit) {
-    this.rider?.root.removeFromParent()
-    this.rider?.dispose()
-    this.rider = new Cyclist(kit)
-    this.rider.update(still, 10)
-    this.scene.add(this.rider.root)
-    this.turn(0)
+    if (this.rider) {
+      this.rider.setKit(kit)
+      this.draw()
+      return
+    }
+    const current = this.rider = new Cyclist(kit)
+    current.update(this.pedalling, 1, this.time)
+    current.ready.then(() => {
+      if (this.rider !== current) return
+      this.scene.add(current.root)
+      this.sync()
+      this.turn(0)
+    })
   }
 
   turn(delta) {
@@ -53,21 +91,31 @@ export class Showroom {
 
   draw() {
     const { clientWidth: w, clientHeight: h } = this.canvas
-    if (!w || !h || !this.rider) return
-    this.gl.setPixelRatio(Math.min(devicePixelRatio, 2))
-    this.gl.setSize(w, h, false)
-    this.camera.aspect = w / h
-    // Reculer sur écran étroit pour garder le vélo entier.
-    const distance = 4.4 * Math.max(1, 1.1 / this.camera.aspect)
-    this.camera.position.set(0, 1.35, distance)
-    this.camera.lookAt(0, 0.78, 0)
-    this.camera.updateProjectionMatrix()
+    if (!w || !h || !this.rider?.root.parent) return
+    const ratio = Math.min(devicePixelRatio, 2)
+    if (this.width !== w || this.height !== h || this.gl.getPixelRatio() !== ratio) {
+      this.width = w
+      this.height = h
+      this.gl.setPixelRatio(ratio)
+      this.gl.setSize(w, h, false)
+      this.camera.aspect = w / h
+      // Reculer sur écran étroit pour garder le vélo entier.
+      const distance = 4.4 * Math.max(1, 1.1 / this.camera.aspect)
+      this.camera.position.set(0, 1.35, distance)
+      this.camera.lookAt(0, 0.78, 0)
+      this.camera.updateProjectionMatrix()
+    }
     this.gl.render(this.scene, this.camera)
   }
 
   dispose() {
+    cancelAnimationFrame(this.frame)
+    this.visibility.disconnect()
+    this.motion.removeEventListener('change', this.sync)
+    document.removeEventListener('visibilitychange', this.sync)
     this.observer.disconnect()
     this.rider?.dispose()
+    this.rider = null
     this.floor.geometry.dispose()
     this.floor.material.dispose()
     this.gl.dispose()

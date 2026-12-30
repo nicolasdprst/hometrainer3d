@@ -1,111 +1,41 @@
+import { BIKE_MODELS } from '../customization/catalog.js'
+import { buildHead } from './head.js'
+import { glove } from './cockpit.js'
+import { jerseySurface, jerseyTexture } from './jersey.js'
 import {
   Bone, Box3, DoubleSide, Float32BufferAttribute, Group, MeshStandardMaterial, Skeleton,
   SkinnedMesh, Sphere, Vector3,
 } from 'three'
 import { clamp, damp } from '../math.js'
-import { Batch, add, lerp, tint, yaw } from './geometry.js'
+import { Batch, lerp, tint, yaw } from './geometry.js'
 import { RiderPose, THIGH as thigh, SHIN as shin, HUMERUS, FOREARM } from './pose.js'
-import { BB, FRONT, REAR, SIGNS, buildBike, buildPedals, buildWheel } from './bicycle.js'
+import { BB, FRONT, REAR, SIGNS, bottlePosition, buildBike, buildPedals, buildWheel } from './bicycle.js'
 
 const bib = 0x18202d, seam = 0x2d3749, white = 0xf6faff, black = 0x11151e
 const helmet = 0x1f2733
 // Valeurs par défaut des pièces que le peloton ne précise pas.
-const BASE = { bib, shoes: white, shell: black }
+const BASE = { model: BIKE_MODELS[0], bib, shoes: white, shell: black }
 
 export const PLAYER_KIT = { jersey: 0xddff19, stripe: 0x17222f, skin: 0xd6956a, helmet }
-
-function buildHead(b, kit, detail) {
-  const { skin } = kit
-  const head = [0, 0, 0]
-  b.loft([0, -.119, -.044], [0, .061, .001], [
-    [0, .045, .046], [.25, .073, .067], [.54, .086, .088], [1, .068, .063],
-  ], skin, 12)
-  b.oval(head, [0.087, 0.118, 0.099], skin, 12, 8)
-  b.oval(add(head, [0, 0.028, 0.026]), [0.089, 0.093, 0.083], 0x382c29, 12)
-  b.oval(add(head, [0, 0.014, -0.059]), [0.095, 0.036, 0.056], 0x162940, 12)
-  b.oval(add(head, [0, -0.02, -0.097]), [0.017, 0.026, 0.022], skin, 8)
-  for (const s of SIGNS) {
-    b.oval(add(head, [s * 0.087, -0.01, 0.005]), [0.013, 0.029, 0.021], skin, 7)
-    b.tube(add(head, [s * 0.09, 0.03, 0.04]), add(head, [s * 0.066, -0.094, -0.02]), 0.005, black)
-  }
-  if (detail) {
-    b.tube([-.026, -.048, -.099], [.026, -.048, -.099], .0038, 0x8c493c, 6)
-    b.oval([0, -.083, -.064], [.042, .03, .034], skin, 8, 5)
-    for (const s of SIGNS) b.tube([s * .014, .05, -.097], [s * .062, .046, -.08], .005, 0x2a1d19, 5)
-    for (const sign of SIGNS) {
-      b.tube([.091*sign, .019, -.043], [.092*sign, .009, .034], .005, kit.jersey, 6)
-      b.oval([sign*.046, .016, -.095], [.04, .023, .017], 0x26718a, 8)
-    }
-  }
-  const cap = add(head, [0, 0.067, 0.019])
-  b.oval(cap, [0.108, 0.085, 0.151], kit.shell, 14)
-  const amount = detail ? 3 : 2
-  for (let i = -amount; i <= amount; i++) {
-    const k = i / amount
-    const base = add(cap, [k * 0.089, 0.048 - 0.053 * k ** 2, 0.005])
-    const length = 0.157 - 0.054 * k ** 2
-    b.loft(add(base, [0, -0.038, length]), add(base, [0, -0.009, -length]), [
-      [0, 0.01, 0.019], [0.22, 0.015, 0.035], [0.5, 0.014, 0.035, tint(kit.helmet, 1.7), 0, -0.035],
-      [0.82, 0.017, 0.023], [1, 0.011, 0.01],
-    ], kit.helmet, 6)
-  }
-  for (const side of SIGNS) {
-    b.tube(add(cap, [side * 0.04, -0.026, 0.132]), add(cap, [side * 0.084, -0.017, 0.089]),
-      0.006, kit.jersey, 6)
-  }
-  b.box(add(head, [0, 0.002, 0.11]), 0.09, 0.014, 0.012, black)
-}
 
 function buildUpperBody(b, kit, detail) {
   const { jersey, stripe, skin, bib } = kit
   const torso = [0, 0.028, -0.014], neck = [0, 0.374, -0.476]
-  b.tube([0, .316, -.42], [0, .454, -.562], .073, skin, 12, .057)
-  b.loft(torso, neck, [
-    [0.007, 0.156, 0.117, bib], [0.081, 0.163, 0.14, seam], [0.095, 0.159, 0.138, tint(jersey, 0.55)],
-    [0.13, .155, .138], [.22, .146, .129], [.29, .145, .126], [.42, .15, .12],
-    [.60, .176, .136], [.75, .199, .139], [.83, .206, .134], [.91, .195, .115],
-    [0.96, 0.179, 0.094], [1.035, 0.074, 0.07],
-  ], jersey, detail ? 28 : 12)
-  b.tube(lerp(torso, neck, 1.008), lerp(torso, neck, 1.056), 0.084, stripe, 14, 0.08)
-  // Trois poches et monogramme sur le dos du maillot.
-  const back = (x, t, depth) => add(lerp(torso, neck, t), [x, 0.8 * depth, 0.6 * depth])
-  if (detail) {
-    for (let i = -1; i <= 1; i++) {
-      const x = i * 0.078
-      const size = i ? 0.025 : 0
-      b.quad(back(x - 0.037, 0.12, 0.147 - size), back(x + 0.037, 0.12, 0.147 - size),
-        back(x + 0.037, 0.347, 0.136 - size), back(x - 0.037, 0.347, 0.136 - size),
-        tint(jersey, 0.81), jersey)
-      b.quad(back(x - 0.037, 0.337, 0.136 - size), back(x + 0.037, 0.337, 0.136 - size),
-        back(x + 0.037, 0.351, 0.137 - size), back(x - 0.037, 0.351, 0.137 - size),
-        tint(jersey, 0.51))
-    }
-    // Coutures obliques et empiècements sous les épaules.
-    for (const s of SIGNS) {
-      const strip = (x, t, z) => back(s * x, t, z)
-      for (let k = 0; k < 2; k++) {
-        const d = k * .023
-        b.quad(strip(.115, .49 + d, .093), strip(.135, .48 + d, .075),
-          strip(.187, .79 + d, .045), strip(.172, .79 + d, .076), tint(jersey, .59 + .14 * k))
-      }
-    }
-    for (const dir of SIGNS) {
-      const v = (s, t) => back(dir * s, t, .142 - s * s * 1.53)
-      b.quad(v(0, 0.513), v(0.021, 0.513), v(0.084, 0.742), v(0.047, 0.742), stripe)
-    }
-    // Dossard épinglé et son numéro.
-    const plate = (x, t, lift = 0) => back(x, t, .145 + lift - x * x * 1.6)
-    const patch = (x, t, w, h, c, lift) => b.quad(plate(x - w, t, lift), plate(x + w, t, lift),
-      plate(x + w, t + h, lift), plate(x - w, t + h, lift), c)
-    patch(-.04, .36, .04, .14, white, 0)
-    patch(.04, .36, .04, .14, white, 0)
-    patch(-.045, .385, .007, .09, black, .003)
-    for (const t of [.385, .425, .465]) patch(.025, t, .028, .012, black, .003)
-    patch(.047, .385, .007, .09, black, .003)
+  // Le cou suit le torse jusqu'au pivot de la tête, même en rotation.
+  b.tier = 0
+  b.loft([0,.33,-.413], [0,.438,-.535], [
+    [0,.065], [.36,.064], [.65,.056], [.87,.055], [1,.05],
+  ], tint(skin,.77), 14)
+  b.tier = 1
+  const sections = [
+    [.007,.15,.116,bib], [.081,.155,.125,seam], [.13,.155,.131], [.29,.143,.123],
+    [.42,.15,.12], [.6,.176,.136], [.75,.199,.139], [.83,.202,.13],
+    [.91,.19,.113], [.96,.161,.094], [1.01,.074,.07],
+  ]
+  if (detail) jerseySurface(b, torso, neck, sections, 20)
+  else b.loft(torso, neck, sections, jersey, 12)
+  b.tube(lerp(torso, neck, 1.008), lerp(torso, neck, 1.056), .084, stripe, 14, .08)
 
-    b.quad(back(0.058, 0.584, 0.141), back(0.086, 0.584, 0.141),
-      back(0.126, 0.74, 0.127), back(0.099, 0.74, 0.131), stripe)
-  }
 }
 
 function buildArm(b, kit, detail, sign) {
@@ -130,15 +60,15 @@ function buildArm(b, kit, detail, sign) {
     b.tube([0,.222,0], [0,.246,0], .033, black, 12)
     b.oval([-.028,.235,0], [.008,.018,.018], 0x466176, 12)
   }
+  b.tier = 0
+  b.loft([0,FOREARM-.024,0], [0,FOREARM+.008,0], [
+    [0,.032], [.18,.033], [.19,.033,.033,jersey], [.3,.033,.033,jersey],
+    [.31,.033], [1,.03],
+  ], black, sides)
+  b.oval([0,FOREARM,0], [.03,.026,.03], black, sides, 5)
   b.joint++
-  b.oval(origin, [.036, .037, .054], black, 10)
-  b.oval([-.025 * sign, -.016, -.013], [.019,.013,.028], skin, 7)
-  if (detail) {
-    for (let i = 0; i < 4; i++) {
-      b.oval([sign * .013,-.024,-.033 + i*.019], [.021,.014,.0095], tint(skin,.82), 7, 4)
-    }
-    b.tube([sign * .026,.021,-.021], [sign * .024,.022,.015], .004, jersey, 6)
-  }
+  glove(b, sign, kit, detail)
+  b.tier = 1
 }
 
 function buildBottle(b, kit) {
@@ -151,16 +81,10 @@ function buildBottle(b, kit) {
 
 function buildPelvis(b, detail, kit) {
   const { bib } = kit
-  b.loft([0,-.074,.003], [0,.116,.007], [
-    [0,.107,.079], [.15,.14,.123], [.36,.161,.14], [.6,.164,.136],
+  b.loft([0,-.083,.015], [0,.116,.007], [
+    [0,.107,.079], [.15,.14,.123], [.36,.164,.151], [.6,.164,.136],
     [.83,.157,.109], [1,.139,.071],
-  ], bib, detail ? 22 : 12)
-  if (!detail) return
-  for (const sign of SIGNS) {
-    b.oval([sign*.068, -.009, .035], [.09,.087,.105], bib, 14, 8)
-    b.tube([sign*.131,.061,.092], [sign*.08,.085,.118], .003, seam, 6)
-    b.tube([sign*.13,.018,.122], [sign*.101,.024,.151], .003, tint(kit.jersey,.77), 6)
-  }
+  ], bib, detail ? 16 : 12)
 }
 
 function buildLeg(b, kind, kit, detail) {
@@ -173,13 +97,7 @@ function buildLeg(b, kind, kit, detail) {
       [0.67, 0.069, 0.074, bib], [0.676, 0.066, 0.071, skin], [.757, .062, .069, tint(skin, .85)], [.84, .052, .061, skin],
       [0.95, 0.048, 0.054, skin], [1.035, 0.039, 0.04, skin],
     ], bib, detail ? 14 : 9)
-    if (detail) {
-      for (const s of SIGNS) b.oval([s * .028, thigh * .79, -.025], [.031, .075, .033], skin, 8, 6)
-    }
   } else if (kind === 'shin') {
-    if (detail) {
-      for (const s of SIGNS) b.oval([s * .017, shin * .27, .032], [.028, .088, .031], skin, 8, 6)
-    }
     b.oval(origin, [0.051, 0.055, 0.057], skin, 10)
     b.loft(origin, [0, shin, 0], [
       [0, 0.046, 0.048], [0.15, 0.052, 0.054, skin, 0, 0.01], [0.31, 0.049, 0.055, skin, 0, 0.016],
@@ -204,22 +122,24 @@ function buildLeg(b, kind, kit, detail) {
   }
 }
 
-
-
 export function cyclistGeometry(kit, detail = true) {
-  const b = new Batch({ skin: true })
+  const b = new Batch({ skin: true, uv: detail })
   kit = { ...BASE, ...kit }
   const trim = kit.trim ?? kit.jersey
   b.joint = 0
-  buildBike(b, detail, trim, kit.frame)
+  buildBike(b, detail, trim, kit.frame, kit.model)
   b.joint = 1
-  buildWheel(b, detail, trim)
+  buildWheel(b, detail, trim, kit.model.front, kit.model.spokes)
   b.joint = 2
-  buildWheel(b, detail, trim)
+  buildWheel(b, detail, trim, kit.model.rear, kit.model.spokes)
   b.joint = 3
   buildPedals(b, detail)
+  b.tier = 1
   b.joint = 4
+  // Les UV automatiques des boîtes et des quads ne doivent pas échantillonner le maillot.
+  b.uv?.fill(0)
   buildUpperBody(b, kit, detail)
+  const jerseyEnd = b.uv?.length
   for (const side of SIGNS) {
     for (const part of ['thigh', 'shin', 'shoe']) {
       b.joint++
@@ -227,12 +147,17 @@ export function cyclistGeometry(kit, detail = true) {
     }
   }
   b.joint = 11
+  b.tier = 0
   buildHead(b, kit, detail)
+  b.tier = 1
   for (const sign of SIGNS) buildArm(b, kit, detail, sign)
+  b.tier = 0
   b.joint = 18
   if (detail) buildBottle(b, kit)
+  b.tier = 1
   b.joint = 19
   buildPelvis(b, detail, kit)
+  b.uv?.fill(0, jerseyEnd)
   const geometry = b.geometry()
   geometry.setAttribute('rough', new Float32BufferAttribute(roughness(b), 1))
   return geometry
@@ -257,6 +182,7 @@ export class Cyclist {
     this.root = new Group()
     const bones = Array.from({ length: 20 }, () => new Bone())
     this.mesh = new SkinnedMesh(cyclistGeometry(kit, detail), new MeshStandardMaterial({
+      map: detail ? jerseyTexture({ ...BASE, ...kit }) : null, flatShading: true,
       vertexColors: true, roughness: 0.78, side: DoubleSide,
     }))
     this.mesh.add(...bones)
@@ -272,7 +198,39 @@ export class Cyclist {
     this.crank = bones[3]
     this.crank.position.fromArray(BB)
     this.pose = new RiderPose(bones, detail)
+    this.kit = { ...BASE, ...PLAYER_KIT, ...kit }
+    this.pose.cage = bottlePosition(this.kit.model.tube)
     this.lean = 0
+    if (detail && typeof document !== 'undefined') {
+      this.ready = import('./colModels.js').then(module => module.loadModels()).then(attach => {
+        if (this.disposed) return
+        this.models = attach(this.mesh, this.kit)
+        this.mesh.geometry.setDrawRange(0, this.mesh.geometry.userData.ranges[0])
+        this.models.update()
+      }).catch(error => console.warn('COL · modèles de secours', error))
+    }
+  }
+
+  // Dans la vitrine, conserver les GLB, la pose, les matériaux et leurs textures.
+  setKit(kit) {
+    const next = { ...this.kit, ...kit }
+    if (next.jersey !== this.kit.jersey || next.stripe !== this.kit.stripe || next.bib !== this.kit.bib) {
+      jerseyTexture(next, this.mesh.material.map)
+    }
+    if (next.model !== this.kit.model || !this.models || next.frame !== this.kit.frame ||
+        next.helmet !== this.kit.helmet || next.shell !== this.kit.shell || next.skin !== this.kit.skin ||
+        next.trim !== this.kit.trim || next.jersey !== this.kit.jersey) {
+      // La roue pleine et les différents rayonnages changent le nombre de sommets.
+      const previous = this.mesh.geometry
+      const geometry = cyclistGeometry(next)
+      if (this.models) geometry.setDrawRange(0, geometry.userData.ranges[0])
+      this.mesh.geometry = geometry
+      previous.dispose()
+      this.pose.cage = bottlePosition(next.model.tube)
+      if (!this.pose.drink) this.mesh.skeleton.bones[18].position.fromArray(this.pose.cage)
+    }
+    this.kit = next
+    this.models?.setKit(next)
   }
 
   update(rider, dt, time = 0) {
@@ -286,11 +244,16 @@ export class Cyclist {
     this.mesh.rotation.z = -this.lean + this.pose.update(rider, dt, time, this.lean)
     for (const bone of this.wheels) bone.rotation.x = -wheel
     this.crank.rotation.x = -this.pose.crank
+    this.models?.update()
   }
 
   dispose() {
+    if (this.disposed) return
+    this.disposed = true
+    this.models?.dispose()
     this.mesh.skeleton.dispose()
     this.mesh.geometry.dispose()
+    this.mesh.material.map?.dispose()
     this.mesh.material.dispose()
   }
 }

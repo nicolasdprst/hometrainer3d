@@ -4,6 +4,15 @@ const jersey = (id, name, jersey, stripe) => item(id, name, { jersey, stripe })
 const helmet = (id, name, shell, rib = shell) => item(id, name, { shell, helmet: rib })
 const bike = (id, name, frame, trim) => item(id, name, { frame, trim })
 
+// Hauteurs de jante en mm, de l'avant vers l'arrière. Une roue pleine
+// n'a pas de profondeur de jante distincte.
+export const BIKE_MODELS = [
+  { id: 'road', name: 'Route', front: 55, rear: 55, spokes: 20, tube: .034, stay: .78 },
+  { id: 'climb', name: 'Montagne', front: 28, rear: 28, spokes: 24, tube: .023, stay: .95 },
+  { id: 'aero', name: 'Aéro', front: 72, rear: 88, spokes: 16, tube: .049, stay: .69 },
+  { id: 'chrono', name: 'Chrono', front: 88, rear: null, spokes: 16, tube: .059, stay: .61 },
+]
+
 export const SLOTS = {
   helmet: { label: 'Casque', swatch: 'helmet', items: [
     helmet('helmet-night', 'Nuit', 0x11151e, 0x1f2733), helmet('helmet-chalk', 'Craie', 0xf2f0e8),
@@ -25,5 +34,8 @@ export const SLOTS = {
 export const isOwned = (entry, owned = []) => entry.price === 0 || owned.includes(entry.id)
 export const equippedItem = (slot, look) =>
   SLOTS[slot].items.find(i => i.id === look[slot] && isOwned(i, look.owned)) ?? SLOTS[slot].items[0]
-export const resolveKit = look => Object.assign({ skin: 0xd6956a },
+export const resolveKit = look => Object.assign({
+  skin: 0xd6956a,
+  model: BIKE_MODELS.find(m => m.id === look.bikeModel) ?? BIKE_MODELS[0],
+},
   ...Object.keys(SLOTS).map(slot => equippedItem(slot, look).colors))

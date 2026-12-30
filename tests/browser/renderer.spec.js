@@ -8,9 +8,9 @@ test('les trois circuits pendant une journée · surfaces, préchargement et lib
   await page.setViewportSize({ width: 640, height: 384 })
   await page.goto('/')
   const { reports, final } = await page.evaluate(async () => {
-    const { RideRenderer } = await import('/src/world/renderer.js')
-    const { circuits } = await import('/src/simulation/circuits.js')
-    const { DemoSource, Ride, updatePose } = await import('/src/simulation/ride.js')
+    const { RideRenderer } = await import('./src/world/renderer.js')
+    const { circuits } = await import('./src/simulation/circuits.js')
+    const { DemoSource, Ride, updatePose } = await import('./src/simulation/ride.js')
     const reports = []
     document.querySelector('#menu').hidden = true
     document.querySelector('#ride').hidden = false
@@ -20,6 +20,10 @@ test('les trois circuits pendant une journée · surfaces, préchargement et lib
     for (const circuit of circuits) {
       const ride = new Ride(circuit, { body: 70, bike: 9, count: 2 }, new DemoSource())
       engine.start(ride)
+      await engine.player.ready
+      if (!engine.player.models) throw Error('Modèles GLB manquants')
+      const athlete = engine.player.mesh.children.find(child => child.isSkinnedMesh)
+      if (!athlete?.material.map || !athlete.geometry.attributes.skinWeight) throw Error('Cycliste incomplet')
       const world = engine.landscape
       const start = performance.now()
       while (!world.prepared && performance.now() - start < 8000) {
@@ -62,4 +66,91 @@ test('les trois circuits pendant une journée · surfaces, préchargement et lib
     // entre les sorties. La destruction du moteur doit libérer les deux.
     expect(report.textures).toBeLessThanOrEqual(2)
   }
+})
+
+test('la vitrine conserve le modèle chargé pendant les changements de tenue', async ({ page }) => {
+  await page.goto('/')
+  const result = await page.evaluate(async () => {
+    const { Showroom } = await import('./src/world/showroom.js')
+    const { resolveKit } = await import('./src/customization/catalog.js')
+    const canvas = document.createElement('canvas')
+    document.body.append(canvas)
+    const room = new Showroom(canvas)
+    try {
+      room.setKit(resolveKit({}))
+      const rider = room.rider
+      await rider.ready
+      const model = rider.mesh.children.find(o => o.isSkinnedMesh)
+      if (!model) throw Error('Aucun GLB dans la vitrine')
+      const frames = []
+      const render = room.gl.render.bind(room.gl)
+      room.gl.render = (scene, camera) => {
+        frames.push(!!scene.getObjectById(model.id))
+        render(scene, camera)
+      }
+      room.setKit(resolveKit({ jersey: 'jersey-brick' }))
+      const print = rider.mesh.material.map.image.data.slice()
+      room.setKit(resolveKit({ jersey: 'jersey-lagoon', bike: 'bike-ivory' }))
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      return { frames, changed: print.some((v, i) => v !== rider.mesh.material.map.image.data[i]) }
+    } finally {
+      room.dispose()
+      canvas.remove()
+    }
+  })
+  expect(result.frames.length).toBeGreaterThanOrEqual(2)
+  expect(result.frames.every(Boolean)).toBe(true)
+  expect(result.changed).toBe(true)
+})
+
+test('la vitrine pédale sans perdre son angle et respecte la réduction des animations', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  const start = await page.evaluate(async () => {
+    const { Showroom } = await import('./src/world/showroom.js')
+    const { resolveKit } = await import('./src/customization/catalog.js')
+    const canvas = document.createElement('canvas')
+    canvas.style.cssText = 'position:fixed;top:0;left:0;width:300px;height:300px'
+    document.body.append(canvas)
+    const room = window.previewRoom = new Showroom(canvas)
+    room.setKit(resolveKit({}))
+    await room.rider.ready
+    room.turn(.4)
+    return room.rider.crank.rotation.x
+  })
+  await page.waitForFunction(x => Math.abs(window.previewRoom.rider.crank.rotation.x - x) > .3, start)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const paused = await page.evaluate(async () => {
+    const room = window.previewRoom
+    const frames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    await frames()
+    const before = room.rider.crank.rotation.x
+    await frames()
+    await frames()
+    return room.rider.crank.rotation.x === before && room.rider.root.rotation.y === room.angle
+  })
+  expect(paused).toBe(true)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.waitForFunction(() => window.previewRoom.last != null)
+  await page.evaluate(() => { window.previewRoom.canvas.hidden = true })
+  await page.waitForFunction(() => !window.previewRoom.visible)
+  await page.evaluate(() => window.previewRoom.dispose())
+})
+
+test('le modèle de vélo et sa peinture sont mémorisés séparément sur mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/')
+  const bike = page.locator('[data-slot="bike"]')
+  await bike.click()
+  for (const model of ['climb', 'road', 'aero', 'chrono']) {
+    const choice = page.locator(`[data-model="${model}"]`)
+    await choice.click()
+    await expect(choice).toHaveAttribute('aria-pressed', 'true')
+  }
+  const paint = page.locator('[data-item="bike-ivory"]')
+  await paint.click()
+  await page.reload()
+  await bike.click()
+  await expect(page.locator('[data-model="chrono"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(paint).toHaveAttribute('aria-pressed', 'true')
 })

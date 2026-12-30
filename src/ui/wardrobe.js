@@ -1,4 +1,4 @@
-import { SLOTS, equippedItem, isOwned, resolveKit } from '../customization/catalog.js'
+import { BIKE_MODELS, SLOTS, equippedItem, isOwned, resolveKit } from '../customization/catalog.js'
 import { loadLook, saveLook } from '../customization/inventory.js'
 
 const hex = color => '#' + color.toString(16).padStart(6, '0')
@@ -10,13 +10,26 @@ export function mountWardrobe(parent) {
   el.className = 'wardrobe'
   el.setAttribute('aria-label', 'Mon cycliste')
   el.innerHTML = `<canvas tabindex="0" aria-label="Aperçu du cycliste, flèches pour tourner"></canvas>
-    <div class="wardrobe-panel"><div class="slots"></div><div class="choices"></div></div>`
+    <div class="wardrobe-panel"><div class="slots"></div>
+      <div class="bike-models" role="group" aria-label="Modèle de vélo"></div>
+      <div class="choices"></div></div>`
   parent.append(el)
 
   function render() {
     const current = equippedItem(slot, look)
     el.querySelector('.slots').innerHTML = Object.entries(SLOTS).map(([id, s]) =>
       `<button data-slot="${id}" aria-pressed="${id === slot}">${s.label}</button>`).join('')
+    const models = el.querySelector('.bike-models')
+    models.hidden = slot !== 'bike'
+    if (!models.hidden) {
+      const active = resolveKit(look).model
+      models.innerHTML = BIKE_MODELS.map(m => {
+        const rims = m.rear === null ? m.front + ' mm + pleine'
+          : (m.front === m.rear ? m.front : m.front + ' / ' + m.rear) + ' mm'
+        return `<button data-model="${m.id}" aria-pressed="${m === active}">
+          ${m.name}<small>${rims}</small></button>`
+      }).join('')
+    }
     el.querySelector('.choices').innerHTML = SLOTS[slot].items.map(i =>
       `<button data-item="${i.id}" aria-pressed="${i === current}" ${isOwned(i, look.owned) ? '' : 'disabled'}>
         <i style="background:${hex(i.colors[SLOTS[slot].swatch])}"></i>${i.name}</button>`).join('')
@@ -27,15 +40,17 @@ export function mountWardrobe(parent) {
     event.stopPropagation()
     const button = event.target.closest('button')
     if (!button) return
-    const { slot: nextSlot, item } = button.dataset
+    const { slot: nextSlot, item, model } = button.dataset
     if (nextSlot) slot = nextSlot
     else {
-      look[slot] = item
+      if (model) look.bikeModel = model
+      else look[slot] = item
       saveLook(look)
       room?.setKit(resolveKit(look))
     }
     render()
-    el.querySelector(nextSlot ? `[data-slot="${slot}"]` : `[data-item="${item}"]`).focus()
+    const key = nextSlot ? 'slot' : model ? 'model' : 'item'
+    el.querySelector(`[data-${key}="${button.dataset[key]}"]`).focus()
   })
   render()
 

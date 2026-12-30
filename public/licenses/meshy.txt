@@ -1,0 +1,13 @@
+COL. · Cycliste et vélo de route
+
+Modèles 3D et textures générés avec Meshy AI (Meshy 6 Lite).
+https://www.meshy.ai/
+Licence Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Cycliste · col-rider.glb · 01a2c651-501b-76b7-b6fb-503c4d2d5c1b
+Vélo · col-bike.glb · 01a2c650-8555-7308-b0ce-e5df9cba1a1f
+
+Adaptations pour COL. : réduction des textures, ajustement de la géométrie,
+articulation du coureur, sélection du cadre et personnalisation des couleurs.
+Les roues, la transmission animée et les accessoires sont fournis par COL.

@@ -7,7 +7,7 @@ const { output } = await build({
   build: {
     write: false,
     modulePreload: false,
-    assetsInlineLimit: 160000,
+    assetsInlineLimit: (path, data) => path.endsWith('.glb') || data.length < 160000,
     rollupOptions: {
       input: 'src/main.js',
       output: { inlineDynamicImports: true },

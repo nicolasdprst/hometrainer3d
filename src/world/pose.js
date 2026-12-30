@@ -1,16 +1,18 @@
-import { Vector3 } from 'three'
+import { Quaternion, Vector3 } from 'three'
 import { clamp, damp, mix } from '../math.js'
-import { BB, CRANK, GRIP, SIGNS } from './bicycle.js'
+import { BB, CRANK, SIGNS, CAGE, CAGE_ANGLE } from './bicycle.js'
+import { DROP, GRIP, WRIST } from './cockpit.js'
 
-export const THIGH = .45, SHIN = .443, HUMERUS = .298, FOREARM = .305
-export const HEAD = [0, .468, -.592]
+export const THIGH = .45, SHIN = .443, HUMERUS = .298, FOREARM = .269
+export const HEAD = [0, .452, -.545]
 export const SHOULDER = [.18, .318, -.412]
-export const CAGE = [0, .56, -.163]
-const CAGE_ANGLE = -.89
+export { CAGE }
 const up = new Vector3(0, 1, 0)
 const axis = new Vector3(), bend = new Vector3(), joint = new Vector3(), direction = new Vector3()
 const hip = new Vector3(), ankle = new Vector3(), shoulder = new Vector3(), hand = new Vector3()
-const nozzle = new Vector3()
+const nozzle = new Vector3(), wrist = new Vector3(), grasp = new Quaternion()
+// Axe des doigts autour du bidon et paume sur sa face gauche.
+const bottleGrip = new Quaternion(-.5, .5, .5, .5)
 const smooth = (t, a, b) => {
   const x = clamp((t - a) / (b - a), 0, 1)
   return x * x * (3 - 2 * x)
@@ -57,6 +59,7 @@ function leg(bones, start, sign, phase, pelvis, standing, effort) {
 export class RiderPose {
   constructor(bones, detail) {
     this.bones = bones
+    this.cage = CAGE
     this.detail = detail
     this.stand = this.sprint = this.coast = this.drink = this.sway = 0
     this.strain = this.park = this.crank = 0
@@ -129,7 +132,7 @@ export class RiderPose {
       nozzle.set(0, -.048, -.093).applyQuaternion(head.quaternion).add(head.position)
       bottle.rotation.set(mix(CAGE_ANGLE, 1.32 + .55 * sip, lift), .16 * sip, -.38 * sip, 'YXZ')
       direction.set(0, .112, 0).applyQuaternion(bottle.quaternion)
-      bottle.position.fromArray(CAGE).lerp(nozzle.sub(direction), lift)
+      bottle.position.fromArray(this.cage).lerp(nozzle.sub(direction), lift)
       bottle.position.x -= .347 * Math.sin(Math.PI * lift)
       bottle.position.z -= .085 * Math.sin(Math.PI * lift)
     }
@@ -140,18 +143,20 @@ export class RiderPose {
       shoulder.x *= sign
       shoulder.applyQuaternion(torso.quaternion).add(torso.position)
       const drop = smooth(Math.max(sprint, coast), sign < 0 ? .02 : .26, sign < 0 ? .78 : .98)
-      hand.set(sign * (GRIP[0] + drop * .008 + .04 * Math.sin(Math.PI * drop)),
-        GRIP[1] - .14 * drop, GRIP[2] + .039 * drop)
+      const glove = bones[arm + 2]
+      hand.set(sign * (mix(GRIP[0], DROP[0], drop) + .064 * Math.sin(Math.PI * drop)),
+        mix(GRIP[1], DROP[1], drop), mix(GRIP[2], DROP[2], drop))
+      glove.rotation.set(mix(-.045, -.19, drop), -.04 * sign, -.13 * sign)
       const grab = sign < 0 ? reach : 0
       if (grab > 0) {
         hand.lerp(bottle.position, grab)
-        hand.x -= .026 * grab + .115 * Math.sin(grab * Math.PI)
+        hand.x -= .015 * grab + .115 * Math.sin(grab * Math.PI)
+        glove.quaternion.slerp(grasp.multiplyQuaternions(bottle.quaternion, bottleGrip), grab)
       }
-      limb(bones[arm], bones[arm + 1], shoulder, hand, HUMERUS, FOREARM,
-        sign * (.42 + .33 * stand + .63 * grab), -.72 - .62 * grab, .87)
-      const glove = bones[arm + 2]
       glove.position.copy(hand)
-      glove.rotation.set(-.22 + .41 * drop - .51 * grab, -.19 * sign, .9 * grab)
+      wrist.fromArray(WRIST).applyQuaternion(glove.quaternion).add(hand)
+      limb(bones[arm], bones[arm + 1], shoulder, wrist, HUMERUS, FOREARM,
+        sign * (.42 + .33 * stand + .63 * grab), -.72 - .62 * grab, .87)
     }
     return rock
   }
