@@ -161,3 +161,14 @@ test('PWA de production · recharger hors ligne puis lancer le col et le worker'
   await expect(value(page, 'speed')).not.toHaveText('0,0')
   await context.setOffline(false)
 })
+
+test('Le poids du cycliste reste entre 45 et 120 kg', async ({ page }) => {
+  await page.goto('/')
+  const input = page.locator('#body')
+  for (const [value, expected, delta] of [['32', '45', '-1'], ['150', '120', '1']]) {
+    await input.fill(value)
+    await input.press('Enter')
+    await expect(input).toHaveValue(expected)
+    await expect(page.locator(`[data-adjust="body"][data-delta="${delta}"]`)).toBeDisabled()
+  }
+})

@@ -41,16 +41,20 @@ function limb(first, second, base, tip, a, b, x, y, z) {
   orient(second, joint, tip, b)
 }
 
-function leg(bones, start, sign, phase, pelvis, standing, effort) {
+// Axe de la cheville dans la chaussure, mesuré depuis la cale du GLB.
+export const ANKLE = [0, .084, .106]
+
+function leg(bones, start, sign, phase, pelvis, standing, cadenceFactor, load) {
   const shoe = bones[start + 2]
-  const angle = -.15 + sign * .143 * Math.sin(phase + .58) - standing * .335
-    - .12 * effort * Math.max(0, Math.cos(phase - .5)) // le talon s’abaisse en poussant
-  const c = Math.cos(angle), s = Math.sin(angle)
-  shoe.position.set(sign * .1, BB[1] + sign * CRANK * Math.cos(phase), BB[2] - sign * CRANK * Math.sin(phase))
+  // Phase locale, zéro au point haut de chaque pédale. Le talon descend
+  // pendant la poussée et se relève progressivement au retour.
+  const turn = sign > 0 ? phase : phase + Math.PI
+  const amplitude = (.205 + .044 * load) * cadenceFactor
+  const angle = -.115 - .102 * cadenceFactor - .202 * standing
+    + amplitude * (Math.sin(turn + .19) - .16 * Math.cos(2 * turn - .54))
+  shoe.position.set(sign * .1, BB[1] + CRANK * Math.cos(turn), BB[2] - CRANK * Math.sin(turn))
   shoe.rotation.x = angle
-  ankle.copy(shoe.position)
-  ankle.y += .071 * c - .115 * s
-  ankle.z += .115 * c + .071 * s
+  ankle.fromArray(ANKLE).applyQuaternion(shoe.quaternion).add(shoe.position)
   hip.copy(pelvis.position)
   hip.x += sign * .091
   limb(bones[start], bones[start + 1], hip, ankle, THIGH, SHIN, sign * .058, 0, -1)
@@ -61,15 +65,33 @@ export class RiderPose {
     this.bones = bones
     this.cage = CAGE
     this.detail = detail
+    this.cadenceFactor = 0
     this.stand = this.sprint = this.coast = this.drink = this.sway = 0
     this.strain = this.park = this.crank = 0
     this.nextDrink = 42
+  }
+
+  // Variation visuelle autour du profil par défaut, sans changer les
+  // longueurs des segments ni les points de contact avec le vélo.
+  setBuild(kg) {
+    if (kg === this.buildKg) return
+    this.buildKg = kg
+    const size = Math.tanh((kg - 75) / 37)
+    this.chestWidth = 1 + .132 * size
+    this.chestDepth = 1 + .085 * size
+    this.bones[19].scale.set(1 + .093 * size, 1, 1 + .095 * size)
+    for (const [index, amount] of [[5,.15],[8,.15],[6,.086],[9,.086],
+      [12,.14],[15,.14],[13,.079],[16,.079]]) {
+      const { scale } = this.bones[index]
+      scale.x = scale.z = 1 + amount * size
+    }
   }
 
   update(rider, dt, time, lean) {
     const { cadence, crank, speed, road, watts } = rider
     const { bones } = this
     const body = rider.body ?? rider.mass - 8.5
+    this.setBuild(Number.isFinite(rider.body) ? rider.body : 75)
     const climbing = clamp(road.grade / 7, 0, 1)
     const threshold = clamp(body * (4.15 - climbing * .73), 240, 380)
     const sprintWatts = clamp(body * 6.05, 395, 545)
@@ -96,6 +118,7 @@ export class RiderPose {
     const sip = smooth(this.drink, 2.12, 2.68) - smooth(this.drink, 3.88, 4.38)
     const lower = reach * (1 - lift)
     const effort = clamp(cadence / 84, 0, 1.22)
+    this.cadenceFactor = damp(this.cadenceFactor, smooth(cadence, 0, 60), 7, dt)
     const beat = Math.sin(crank + .13) * effort
     const strain = this.strain = damp(this.strain, clamp(watts / threshold, 0, 1.3), 1.2, dt)
     // Roue libre : les manivelles se placent à l'horizontale.
@@ -111,7 +134,7 @@ export class RiderPose {
     this.sway = rock
     const torso = bones[4], head = bones[11], bottle = bones[18], pelvis = bones[19]
     pelvis.position.set(rock * .68 - .01 * lower,
-      1.052 + .069 * stand + (.004 + .011 * stand) * Math.cos(2 * crank) * effort,
+      1.052 + .069 * stand + (.004 - .027 * stand) * Math.cos(2 * crank) * effort,
       .179 - .105 * stand - .021 * sprint - .018 * lower)
     pelvis.rotation.z = -.37 * rock
     torso.position.copy(pelvis.position)
@@ -122,14 +145,14 @@ export class RiderPose {
     head.position.fromArray(HEAD).applyQuaternion(torso.quaternion).add(torso.position)
     // La cage thoracique se gonfle plus fort quand l'effort monte.
     const chest = breath * (.008 + .02 * strain)
-    torso.scale.set(1 + chest, 1, 1 + chest)
+    torso.scale.set(this.chestWidth + chest, 1, this.chestDepth + chest)
     head.rotation.set(-.08 + .22 * coast - .09 * strain * strain - .106 * sprint - .24 * lower + .19 * sip + .017 * breath,
       clamp(-road.curve * speed * 1.8, -.33, .33) + .28 * lift + .026 * Math.sin(time * 1.71) + 1.05 * glance,
       -.75 * rock - .22 * lean + .053 * sip, 'YXZ')
     if (this.detail) {
       // Le point supérieur du bidon rejoint la bouche. La main, elle,
       // reste sur le corps du bidon pendant sa sortie et son retour.
-      nozzle.set(0, -.048, -.093).applyQuaternion(head.quaternion).add(head.position)
+      nozzle.set(0, -.051, -.099).applyQuaternion(head.quaternion).add(head.position)
       bottle.rotation.set(mix(CAGE_ANGLE, 1.32 + .55 * sip, lift), .16 * sip, -.38 * sip, 'YXZ')
       direction.set(0, .112, 0).applyQuaternion(bottle.quaternion)
       bottle.position.fromArray(this.cage).lerp(nozzle.sub(direction), lift)
@@ -137,7 +160,7 @@ export class RiderPose {
       bottle.position.z -= .085 * Math.sin(Math.PI * lift)
     }
     for (const sign of SIGNS) {
-      leg(bones, sign < 0 ? 5 : 8, sign, pedal, pelvis, stand, Math.min(1, strain) * Math.min(1, effort))
+      leg(bones, sign < 0 ? 5 : 8, sign, pedal, pelvis, stand, this.cadenceFactor, Math.min(1, strain))
       const arm = sign < 0 ? 12 : 15
       shoulder.fromArray(SHOULDER)
       shoulder.x *= sign

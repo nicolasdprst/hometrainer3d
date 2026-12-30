@@ -1,5 +1,7 @@
 import { clamp } from './math.js'
 
+export const riderWeightRange = [45, 120]
+
 export const defaults = {
   body: 75, bike: 9, quality: 'high', intensity: 70, wheel: 2105, circuit: 'riviera',
   count: 4, level: 'sport', workout: '', sound: true,
@@ -16,7 +18,7 @@ export function loadSettings() {
     }
   } catch { /* Stockage local bloqué. */ }
   for (const [k, min, max] of [
-    ['body', 25, 250], ['bike', 3, 60], ['intensity', 0, 100], ['wheel', 50, 3500], ['count', 0, 10],
+    ['body', ...riderWeightRange], ['bike', 3, 60], ['intensity', 0, 100], ['wheel', 50, 3500], ['count', 0, 10],
   ]) values[k] = Number.isFinite(values[k]) ? clamp(values[k], min, max) : defaults[k]
   values.count = Math.round(values.count)
   if (!['easy', 'sport', 'race'].includes(values.level)) values.level = defaults.level

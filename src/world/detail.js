@@ -3,7 +3,14 @@
 // uDetail : 1 en qualité haute (micro-relief), 0 sinon (teintes seules).
 
 export const vertexHead = 'varying vec3 vWorld;\n'
-export const vertexBody = 'vWorld = (modelMatrix * vec4(transformed, 1.)).xyz;\n#include <project_vertex>'
+export const vertexBody = `
+  vec4 worldPoint = vec4(transformed, 1.);
+  #ifdef USE_INSTANCING
+    worldPoint = instanceMatrix * worldPoint;
+  #endif
+  vWorld = (modelMatrix * worldPoint).xyz;
+  #include <project_vertex>
+`
 
 export const fragmentHead = `
   varying vec3 vWorld;

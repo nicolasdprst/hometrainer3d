@@ -1,4 +1,7 @@
 import { defineConfig } from 'vite'
+import { prepareEnvironment } from './tools/environment.js'
+
+prepareEnvironment()
 
 export default defineConfig({
   base: '/hometrainer3d/',

@@ -67,6 +67,14 @@ export class Showroom {
     this.observer.observe(canvas)
   }
 
+  setWeight(kg) {
+    this.pedalling.body = kg
+    if (!this.rider) return
+    // Actualiser aussi quand l'animation du menu est désactivée.
+    this.rider.update(this.pedalling, 0, this.time)
+    this.turn(0)
+  }
+
   setKit(kit) {
     if (this.rider) {
       this.rider.setKit(kit)

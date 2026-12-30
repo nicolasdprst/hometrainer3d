@@ -3,6 +3,7 @@
 const prefix = 'velosim/' + self.registration.scope + '|'
 const cacheName = prefix + '__VERSION__'
 const urls = new Set(__FILES__.map(path => new URL(path, self.registration.scope).href))
+const environment = new URL('./col-assets/', self.registration.scope).href
 const index = new URL('./index.html', self.registration.scope).href
 
 self.addEventListener('install', event => {
@@ -29,6 +30,17 @@ self.addEventListener('fetch', event => {
   if (key === new URL('./rouler.html', self.registration.scope).href) {
     event.respondWith(fetch(request, { cache: 'no-cache' })
       .catch(() => caches.open(cacheName).then(cache => cache.match(index))))
+    return
+  }
+  // Le décor optionnel entre dans le cache au premier passage uniquement.
+  if (key.startsWith(environment)) {
+    event.respondWith(caches.open(cacheName).then(async cache => {
+      const hit = await cache.match(key)
+      if (hit) return hit
+      const response = await fetch(request)
+      if (response.ok) await cache.put(key, response.clone()).catch(() => {})
+      return response
+    }))
     return
   }
   if (!urls.has(key)) return

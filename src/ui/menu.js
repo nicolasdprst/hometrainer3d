@@ -1,13 +1,13 @@
 import { icon, logo } from './icons.js'
 import { escape, number } from './format.js'
 import { profile } from './charts.js'
-import { inFullscreen } from '../platform.js'
+import { inFullscreen, riderWeightRange } from '../platform.js'
 import { mountWardrobe } from './wardrobe.js'
 import { circuits } from '../simulation/circuits.js'
 import { WORKOUT_CATEGORIES, WORKOUTS, workoutById, workoutProfileSvg } from '../simulation/workouts.js'
 
 const stages = ['Équipement', 'Parcours', 'Entraînement']
-const limits = { body: [25, 250, 1], bike: [3, 60, 0.5] }
+const limits = { body: [...riderWeightRange, 1], bike: [3, 60, 0.5] }
 const unit = symbol => '<span class="unit">' + symbol + '</span>'
 
 function header(active) {
@@ -161,8 +161,8 @@ export class Menu {
     this.el.dataset.stage = step
     this.el.innerHTML = `${header(step)}<main>${scene}${html}</main>`
     this.el.scrollTop = 0
-    this.unmountWardrobe?.()
-    this.unmountWardrobe = step === 0 ? mountWardrobe(this.el) : null
+    this.wardrobe?.dispose()
+    this.wardrobe = step === 0 ? mountWardrobe(this.el, options.body) : null
     this.refreshSensors()
     this.updateAccount()
     for (const input of this.el.querySelectorAll('[data-weight]')) {
@@ -209,6 +209,7 @@ export class Menu {
     const input = this.el.querySelector('#' + key)
     const [min, max] = limits[key]
     if (Number.isFinite(value) && value > 0) this.options[key] = Math.min(max, Math.max(min, Math.round(10 * value) / 10))
+    if (key === 'body') this.wardrobe?.setWeight(this.options.body)
     input.value = String(this.options[key]).replace('.', ',')
     input.style.width = (input.value.length + 0.23) + 'ch'
     const [less, more] = input.closest('.stepper').querySelectorAll('button')

@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from 'three'
-import { BIKE_MODELS, resolveKit } from '../src/customization/catalog.js'
+import { Color, Vector3 } from 'three'
+import { BIKE_MODELS, SLOTS, resolveKit } from '../src/customization/catalog.js'
 import { Cyclist } from '../src/world/cyclist.js'
 import { CRANK } from '../src/world/bicycle.js'
 import { DROP, GRIP, WRIST } from '../src/world/cockpit.js'
-import { FOREARM } from '../src/world/pose.js'
+import { ANKLE, FOREARM, SHIN } from '../src/world/pose.js'
 
 test('Le maillot suit la tenue choisie et sa texture reste limitée au torse', () => {
   const rider = new Cyclist(resolveKit({ jersey: 'jersey-lagoon' }))
@@ -105,4 +105,82 @@ test('Les deux poignets suivent les prises du cintre sur chaque vélo', () => {
     }
     rider.dispose()
   }
+})
+
+test('Le casque et les lunettes restent visibles après chargement et changement de tenue', () => {
+  const rider = new Cyclist(resolveKit({}))
+  // Simuler le passage au lot qui reste affiché une fois le GLB chargé.
+  rider.models = { setKit() {}, dispose() {} }
+  for (const { id } of SLOTS.helmet.items) {
+    const kit = resolveKit({ helmet: id })
+    rider.setKit(kit)
+    const g = rider.mesh.geometry
+    const { color, skinIndex, rough } = g.attributes
+    const expected = new Color(kit.helmet)
+    const sample = new Color()
+    let shell = 0, lens = 0
+    for (const i of g.index.array.subarray(0, g.userData.ranges[0])) {
+      if (skinIndex.getX(i) !== 11) continue
+      sample.fromBufferAttribute(color, i)
+      if (sample.getHex() === expected.getHex()) shell++
+      if (sample.b > .2 && rough.getX(i) < .15) lens++
+    }
+    assert.ok(shell > 0 && lens > 0, id)
+  }
+  rider.dispose()
+})
+
+test('Les chevilles fléchissent en opposition et les tibias rejoignent les chaussures', () => {
+  const rider = new Cyclist()
+  const { bones } = rider.mesh.skeleton
+  const road = { x: 0, y: 0, z: 0, grade: 0, curve: 0, dx: 0, dz: -1 }
+  const steps = 120
+  for (const watts of [150, 600]) {
+    const angles = [[], []]
+    for (let i = 0; i <= steps; i++) {
+      const crank = i * 2 * Math.PI / steps
+      rider.update({ road, crank, wheel: 0, speed: 9, watts, body: 75, cadence: 90 }, i ? 1/180 : 20, 4)
+      for (const [side, index] of [7, 10].entries()) {
+        const shoe = bones[index], shin = bones[index - 1]
+        const joint = new Vector3(...ANKLE).applyQuaternion(shoe.quaternion).add(shoe.position)
+        const end = new Vector3(0, SHIN, 0).applyQuaternion(shin.quaternion).add(shin.position)
+        assert.ok(joint.distanceTo(end) < 1e-6)
+        const angle = shoe.rotation.x
+        if (i) assert.ok(Math.abs(angle - angles[side][i-1]) < .02)
+        angles[side].push(angle)
+      }
+    }
+    const [left, right] = angles
+    assert.ok(right[steps/4] - right[3*steps/4] > .4)
+    for (let i = 0; i < steps; i++) {
+      assert.ok(Math.abs(right[i] - left[(i+steps/2) % steps]) < 1e-6)
+    }
+  }
+  rider.dispose()
+})
+
+test('Le gabarit suit le poids du cycliste sans déplacer les prises ni les cales', () => {
+  const rider = new Cyclist()
+  const road = { x: 0, y: 0, z: 0, grade: 0, curve: 0, dx: 0, dz: -1 }
+  const state = { road, crank: 1, wheel: 0, speed: 8, watts: 120, cadence: 80 }
+  const { bones } = rider.mesh.skeleton
+  const mesh = rider.mesh.geometry
+  const sample = (body, mass = body + 9) => {
+    rider.update({ ...state, body, mass }, 0, 3)
+    return {
+      widths: [4, 5, 6, 8, 9, 12, 13, 15, 16, 19].map(i => bones[i].scale.x),
+      contacts: [7, 10, 14, 17].map(i => bones[i].position.clone()),
+    }
+  }
+  const normal = sample(75)
+  const light = sample(45)
+  const heavy = sample(120)
+  normal.widths.forEach((value, i) => {
+    assert.ok(.84 < light.widths[i] && light.widths[i] < value)
+    assert.ok(value < heavy.widths[i] && heavy.widths[i] < 1.16)
+  })
+  assert.deepEqual(light.contacts, heavy.contacts)
+  assert.deepEqual(sample(75, 110), normal)
+  assert.equal(rider.mesh.geometry, mesh)
+  rider.dispose()
 })

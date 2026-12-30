@@ -78,6 +78,12 @@ export function finishMaterial(material, kind, uniforms) {
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vRough;')
     }
     Object.assign(shader.uniforms, uniforms)
+    if (kind === 'wheat') {
+      shader.vertexShader = 'uniform float uClock;\n' + shader.vertexShader
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          transformed.x += .09 * position.y * position.y * sin(2.4*uClock + instanceMatrix[3].x);
+        `)
+    }
     if (kind === 'crowd') {
       // Encouragements : sautillement et bras levés, sans calcul côté CPU.
       shader.vertexShader = 'attribute vec4 wave;\nuniform float uClock;\n' + shader.vertexShader

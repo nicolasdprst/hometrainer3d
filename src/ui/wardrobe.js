@@ -3,7 +3,7 @@ import { loadLook, saveLook } from '../customization/inventory.js'
 
 const hex = color => '#' + color.toString(16).padStart(6, '0')
 
-export function mountWardrobe(parent) {
+export function mountWardrobe(parent, kg) {
   const look = loadLook()
   let slot = 'jersey', room, gone = false
   const el = document.createElement('aside')
@@ -57,6 +57,7 @@ export function mountWardrobe(parent) {
   import('../world/showroom.js').then(({ Showroom }) => {
     if (gone) return
     room = new Showroom(el.querySelector('canvas'))
+    room.setWeight(kg)
     el.classList.add('live')
     room.setKit(resolveKit(look))
   }).catch(error => {
@@ -65,9 +66,15 @@ export function mountWardrobe(parent) {
     el.classList.remove('live')
   })
 
-  return () => {
-    gone = true
-    room?.dispose()
-    el.remove()
+  return {
+    setWeight(value) {
+      kg = value
+      room?.setWeight(value)
+    },
+    dispose() {
+      gone = true
+      room?.dispose()
+      el.remove()
+    },
   }
 }

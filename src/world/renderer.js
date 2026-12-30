@@ -152,7 +152,7 @@ export class RideRenderer {
   draw(dt) {
     const { rider, route, time } = this.ride
     this.atmosphere.setSky(this.ride.climate)
-    this.landscape.update(rider.distance)
+    this.landscape.update(rider.distance, dt)
     this.player.update(rider, dt, time)
     this.runners.update(rider.distance, time)
     const visibleDistance = Math.min(240, 2.2 / this.scene.fog.density)

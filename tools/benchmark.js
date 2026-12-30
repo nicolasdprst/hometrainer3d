@@ -6,7 +6,7 @@ const packed = process.env.PACKED === '1'
 const swift = Boolean(process.env.SOFTWARE)
 const frames = Number(process.env.FRAMES || (swift ? 12 : 180))
 const width = Number(process.env.WIDTH || 1280), height = Number(process.env.HEIGHT || 800)
-const server = await createServer({ server: { host: '127.0.0.1', port: 5195, hmr: false } })
+const server = await createServer({ base: '/', server: { host: '127.0.0.1', port: 5195, hmr: false } })
 await server.listen()
 const browser = await chromium.launch({
   channel: existsSync('/usr/bin/google-chrome') ? 'chrome' : undefined,
@@ -34,7 +34,7 @@ try {
       return +a[Math.floor((a.length - 1) * p)].toFixed(2)
     }
     const next = () => new Promise(requestAnimationFrame)
-    window.benchmark = async ({ frames, index, quality, count, seconds, packed }) => {
+    window.benchmark = async ({ frames, index, quality, count, seconds, distance, packed }) => {
       const t0 = performance.now()
       renderer.setQuality(quality)
       const route = circuits[index]
@@ -43,13 +43,16 @@ try {
       // au même emplacement, avec ou sans dix vélos visibles.
       ride.time = seconds
       for (const rider of ride.pack) {
-        rider.distance = (packed ? (rider.index == null ? 0 : (rider.index + 1) * 3) : rider.distance) + 42
+        rider.distance = (packed ? (rider.index == null ? 0 : (rider.index + 1) * 3) : rider.distance) + distance
         rider.speed = 9.5
         updatePose(route, rider, rider.distance, 0)
       }
       renderer.start(ride)
       const hud = new Hud(document.querySelector('#hud'), ride, true, () => {})
       const start = Math.round(performance.now() - t0)
+      await renderer.player.ready
+      await renderer.landscape.assets?.ready()
+      const ready = Math.round(performance.now() - t0)
       const times = [], cpu = [], gpu = [], pending = []
       const measure = dt => {
         ride.advance(dt)
@@ -84,13 +87,16 @@ try {
       }
       for (const q of pending) gl.deleteQuery(q)
       const { calls, triangles } = renderer.gl.info.render
+      const { geometries, textures } = renderer.gl.info.memory
+      const sectors = renderer.landscape.sectors.size
+      const assets = renderer.landscape.assets?.cache.size ?? 0
       renderer.end()
       hud.dispose()
       return {
-        circuit: route.id, quality, count, packed, seconds, weather: ride.climate.description,
-        hour: +ride.climate.hour.toFixed(2), start, calls, triangles,
+        circuit: route.id, quality, count, bots: ride.bots.length, packed, seconds, weather: ride.climate.description,
+        hour: +ride.climate.hour.toFixed(2), distance, start, ready, calls, triangles, geometries, textures, sectors, assets,
         fps: +(1000 * frames / times.reduce((a,b) => a + b)).toFixed(1),
-        frame95: percentile(times, .95), worst: percentile(times, 1),
+        frame50: percentile(times, .5), frame95: percentile(times, .95), worst: percentile(times, 1),
         cpu50: percentile(cpu, .5), cpu95: percentile(cpu, .95), cpuMax: percentile(cpu, 1),
         gpu50: percentile(gpu, .5), gpu95: percentile(gpu, .95),
       }
@@ -101,9 +107,9 @@ try {
   const runs = process.argv.slice(2)
   if (!runs.length) runs.push('0','1','2','0,medium,10','1,medium,10','2,medium,10')
   for (const run of runs) {
-    const [index, quality = 'high', count = '4', seconds = '0'] = run.split(',')
+    const [index, quality = 'high', count = '4', seconds = '0', distance = '42'] = run.split(',')
     const stats = await page.evaluate(opts => window.benchmark(opts), {
-      frames, index: Number(index), quality, count: Number(count), seconds: Number(seconds), packed,
+      frames, index: Number(index), quality, count: Number(count), seconds: Number(seconds), distance: Number(distance), packed,
     })
     console.log(JSON.stringify(stats))
   }

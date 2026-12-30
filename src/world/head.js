@@ -4,48 +4,77 @@ import { lerp, tint } from './geometry.js'
 const mm = (x,y,z) => [x/1000, y/1000, z/1000]
 const graphite = 0x141923, foam = 0x242936, hair = 0x392824
 
+// Demi-visage en millimètres, des tempes au dessous de la mâchoire.
+// Les lignes passent par les pommettes, les ailes du nez et le contour
+// des lèvres. Les deux côtés partagent le même profil sur le plan médian.
+const portrait = [
+  [[0,52,-82],[21,52,-79],[46,51,-66],[66,51,-43],[74,47,-16],[76,42,12],[64,39,59],[0,38,92]],
+  [[0,15,-94],[14,14,-89],[39,13,-75],[64,12,-57],[75,11,-29],[76,10,7],[66,9,58],[0,10,98]],
+  [[0,-9,-105],[10,-10,-94],[26,-12,-81],[51,-11,-72],[71,-7,-43],[76,-5,1],[68,-8,51],[0,-9,96]],
+  [[0,-23,-112],[8,-22,-108],[15,-25,-94],[39,-23,-79],[64,-20,-55],[73,-15,-9],[67,-22,46],[0,-25,88]],
+  [[0,-28,-111],[8,-28,-106],[14,-30,-97],[33,-32,-82],[59,-32,-59],[68,-26,-15],[64,-35,39],[0,-42,80]],
+  [[0,-35,-97],[8,-34,-99],[16,-35,-94],[29,-39,-85],[51,-43,-65],[68,-36,-20],[59,-46,32],[0,-52,65]],
+  [[0,-43,-96],[6,-42,-97],[14,-45,-93],[24,-46,-87],[48,-47,-68],[65,-49,-26],[52,-54,19],[0,-60,54]],
+  [[0,-48,-99],[7,-48,-99],[15,-49,-94],[24,-47,-88],[38,-59,-69],[57,-57,-32],[47,-61,11],[0,-66,40]],
+  [[0,-51,-98.6],[8,-51,-97],[16,-51,-92],[24,-48,-87],[43,-61,-69],[59,-65,-31],[41,-67,4],[0,-72,29]],
+  [[0,-55,-98.5],[10,-55,-97],[18,-54,-91],[25,-51,-86],[33,-71,-73],[48,-71,-37],[37,-72,-6],[0,-77,14]],
+  [[0,-59,-96],[10,-59,-95.5],[19,-59,-90],[29,-61,-82],[39,-73,-69],[51,-76,-40],[33,-78,-13],[0,-81,1]],
+  [[0,-65,-94],[11,-66,-93],[20,-68,-89],[30,-72,-82],[29,-84,-74],[37,-82,-46],[27,-83,-23],[0,-84,-12]],
+  [[0,-77,-95],[11,-78,-94],[20,-80,-91],[29,-84,-83],[34,-86,-72],[39,-84,-51],[21,-87,-35],[0,-88,-26]],
+  [[0,-87,-92],[9,-88,-91],[17,-89,-88],[23,-91,-83],[26,-93,-73],[27,-90,-56],[13,-92,-44],[0,-91,-35]],
+  [[0,-96,-85],[6,-96,-84],[11,-96,-81],[11,-97,-77],[12,-97,-70],[12,-96,-59],[8,-95,-51],[0,-95,-44]],
+]
+
 function face(b, skin, detail) {
-  // La mâchoire remonte vers les oreilles. Le menton avance sous la bouche.
-  // Hauteur, demi-largeur, avant, arrière, remontée à l'arrière.
-  const rings = [
-    [-96,21,-80,-30,5], [-90,37,-88,6,13], [-77,53,-88,38,22],
-    [-65,61,-86,66,21], [-49,66,-91,85,13], [-34,70,-89,94,5],
-    [-18,75,-88,98,0], [3,76,-83,99,0], [30,76,-89,97,0], [63,70,-74,84,0],
+  skin = tint(skin,.95).lerp(tint(0xbe6948,1),.18)
+  const warm = tint(skin,.9)
+  const shadow = tint(skin,.69)
+  const stubble = tint(skin,.49).lerp(tint(hair,1.3),.52)
+  const beard = tint(skin,.32).lerp(tint(hair,1.1),.7)
+  const cheek = tint(skin,1.07)
+  const shades = [
+    [skin,skin,skin,skin,warm,hair,hair,hair],
+    [skin,skin,skin,skin,skin,hair,hair,hair],
+    [skin,warm,warm,cheek,skin,hair,hair,hair],
+    [cheek,skin,skin,cheek,skin,shadow,hair,hair],
+    [warm,shadow,warm,skin,warm,stubble,hair,hair],
+    [shadow,warm,warm,skin,warm,stubble,hair,hair],
+    [warm,warm,warm,warm,shadow,beard,beard,hair],
+    [0xa15442,0xa35848,0x94503f,shadow,stubble,beard,beard,beard],
+    [0x522622,0x512923,0x5b302a,shadow,stubble,beard,beard,beard],
+    [0xb36555,0xb56959,0x9f5847,shadow,stubble,beard,beard,beard],
+    [warm,warm,shadow,stubble,beard,beard,beard,beard],
+    [shadow,shadow,stubble,stubble,beard,beard,beard,beard],
   ]
-  const n = detail ? 20 : 12
-  const start = b.vertices.length / 3
-  for (const [y,w,front,back,rise] of rings) {
-    for (let j = 0; j < n; j++) {
-      const t = j*2*Math.PI/n, u = (1-Math.cos(t))*.5
-      const x = w*Math.sin(t)*(1+.13*Math.cos(t))
-      const z = front+(back-front)*u
-      const tone = z > 43 && y > -49 ? hair : tint(skin, y < -65 ? .68 : y < -34 ? .84 : .94)
-      const i = b.vertex(mm(x,y+rise*u,z), tone)
-      if (i >= start+n) {
-        const k = j === n-1 ? i-j : i+1
-        b.indices.push(i-n,i,k, i-n,k,k-n)
-      }
-    }
-  }
-  for (let j=1; j<n-1; j++) b.indices.push(start,start+j,start+j+1)
-  b.oval(mm(0,11,45), mm(77,67,59), hair, n, 8)
-  // Arête, pointe et ailes du nez.
-  b.loft(mm(0,-35,-87),mm(0,7,-82),[
-    [0,.01,.004], [.12,.014,.013,skin,0,.005], [.31,.011,.014,skin,0,.011],
-    [.65,.009,.012,skin,0,.007], [1,.009,.006],
-  ], tint(skin,.82), 8)
   for (const s of [-1,1]) {
     const p = (x,y,z) => mm(s*x,y,z)
-    b.oval(p(75,-12,10), mm(11,28,17), tint(skin,.89), 8, 6)
+    // Les lèvres ont besoin de plus de points que la joue. Espacer
+    // les arêtes vers l'oreille évite les plis horizontaux sur le profil.
+    const outline = [0,1,2,3,4,6,8,10,12,14]
+    const jaw = [0,1,2,3,5,6,8,10,12,14]
+    const full = detail ? portrait.map((_,i) => i) : [0,1,2,3,5,6,8,10,12,14]
+    let prev
+    for (let i=0; i<portrait[0].length; i++) {
+      const levels = i<3 ? full : i===3 ? [0,1,2,3,5,8,10,11,12,14] : i===4 ? outline : jaw
+      const ids = levels.map(r => b.vertex(p(...portrait[r][i]),
+        shades[r]?.[i] ?? (r===12 && i<3 ? stubble : beard)))
+      if (prev) {
+        let a=0, c=0
+        while (a<prev.ids.length-1 || c<ids.length-1) {
+          const left = prev.ids[a], right = ids[c]
+          const next = (prev.levels[a+1] ?? Infinity) + prev.levels[a]
+            < (levels[c+1] ?? Infinity) + levels[c]
+            ? prev.ids[++a] : ids[++c]
+          b.indices.push(left,right,next)
+        }
+        b.triangle(p(0,-95,-61),p(...portrait.at(-1)[i-1]),p(...portrait.at(-1)[i]),beard)
+      }
+      prev = { levels, ids }
+    }
+    b.oval(p(75,-12,8),mm(11,26,16),warm,8,6)
     if (!detail) continue
-    b.oval(p(83,-11,10), mm(4,17,10), tint(skin,.5), 7, 5)
-    b.oval(p(84,-15,5), mm(4,10,5), tint(skin,.86), 7, 4)
-    b.oval(p(11,-29,-94), mm(6,5,7), tint(skin,.85), 7, 4)
-    b.oval(p(9,-32,-98), mm(3,1.8,3), 0x61362a, 6, 4)
-    const corner = p(21,-51,-87)
-    b.triangle(p(0,-45,-91),p(0,-50,-95),corner,0x985241)
-    b.triangle(p(0,-50,-95),p(0,-55,-92),corner,0xb96c56)
-    b.tube(p(0,-50,-95),corner,.00125,0x512d28,5)
+    b.oval(p(83,-11,8),mm(4,17,10),tint(skin,.47),7,5)
+    b.oval(p(84,-15,3),mm(4,10,5),warm,7,4)
   }
 }
 
@@ -53,15 +82,19 @@ function glasses(b, s, detail) {
   const p = (x,y,z) => mm(s*x,y,z)
   // Écran unique cintré, échancré au nez et relevé sur les tempes.
   // x, z, bord inférieur, bord supérieur.
-  const edge = [[0,-113,-4,30],[10,-112,-6,30],[20,-110,-23,30],
-    [40,-104,-23,29],[59,-94,-18,28],[74,-79,-10,26],
+  const edge = [[0,-116,1,29],[10,-115,-3,29],[19,-111,-15,29],
+    [37,-104,-18,28],[59,-94,-13,27],[74,-79,-4,25],
     [83,-60,1,24],[85,-46,10,21]]
   const rows = detail ? [[0,0x102442],[.06,0x205697],[.4,0x12699a],
-    [.54,0x163872],[.57,0x56cdea],[.81,0x2496ca],[1,0x185184]] : [[0,0x102442],[1,0x2d99ca]]
+    [.54,0x173b6d],[.59,0x70def4],[.81,0x209acb],[1,0x185184]] : [[0,0x102442],[1,0x2d99ca]]
   let last
   for (const [x,z,low,high] of edge) {
     const bottom = p(x,low,z+6), top = p(x,high,z)
-    const col = rows.map(([t,c]) => b.vertex(lerp(bottom,top,t), c))
+    const col = rows.map(([t,c]) => {
+      // Ligne de reflet oblique sur les bords de l'écran.
+      const offset = (x/85)**3 * t*(1-t)*.64
+      return b.vertex(lerp(bottom,top,t+offset), c)
+    })
     if (last) {
       for (let j=1; j<rows.length; j++) {
         b.indices.push(last.col[j-1],col[j-1],col[j],last.col[j-1],col[j],last.col[j])
@@ -113,13 +146,20 @@ function helmet(b, s, kit, detail) {
   const buckle = p(68,-58,7)
   b.tube(p(88,33,-28),buckle,.004,graphite,5)
   b.tube(p(88,22,65),buckle,.004,graphite,5)
-  b.tube(buckle,p(34,-88,-22),.004,graphite,5)
-  b.tube(p(34,-88,-22),p(0,-96,-39),.004,graphite,5)
+  b.tube(buckle,p(37,-75,-16),.004,graphite,5)
+  b.tube(p(37,-75,-16),p(0,-93,-37),.004,graphite,5)
   if (detail) b.oval(buckle,mm(5,9,8),foam,6,4)
 }
 
 export function buildHead(b, kit, detail) {
   face(b, kit.skin, detail)
+  // Molette de serrage et réflecteur à la nuque.
+  if (detail) {
+    b.loft(mm(0,16,142),mm(0,16,154),[
+      [0,.023,.014], [.55,.021,.013], [.83,.016,.011,graphite], [1,.014,.009,graphite],
+    ], foam, 12)
+    b.tube(mm(-8,16,154),mm(8,16,154),.002,0xe44238,6)
+  }
   for (const s of [-1,1]) {
     glasses(b,s,detail)
     helmet(b,s,kit,detail)

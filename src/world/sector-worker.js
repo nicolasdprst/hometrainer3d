@@ -4,7 +4,8 @@ import { buildSector } from './sector.js'
 // Transférer les tableaux typés, sans recopier les sommets sur le fil principal.
 self.onmessage = ({ data: { id, index, span, high } }) => {
   const route = circuits.find(route => route.id === id)
-  const meshes = buildSector(route, index, span, high)
+  const placements = []
+  const meshes = buildSector(route, index, span, high, placements)
   const parts = {}
   const buffers = []
   for (const [kind, geometry] of Object.entries(meshes)) {
@@ -18,5 +19,5 @@ self.onmessage = ({ data: { id, index, span, high } }) => {
     }
     parts[kind] = { center: center.toArray(), radius, indices, attributes, ranges: geometry.userData.ranges }
   }
-  self.postMessage({ index, high, parts }, buffers)
+  self.postMessage({ index, high, parts, placements }, buffers)
 }

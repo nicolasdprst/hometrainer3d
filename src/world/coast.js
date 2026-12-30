@@ -1,6 +1,7 @@
 import { clamp, mix, TAU } from '../math.js'
 import { point, tint } from './geometry.js'
 import { chevron, parapet, rail, reflector } from './road.js'
+import { farmPlot, plantRiviera } from './riviera.js'
 import { inParking, keepClear } from './crowd.js'
 import { boulder, cypress, grasses, pick, shrub, stonePine } from './vegetation.js'
 import { belvedere, house, lampPost, lighthouse, palmTree, pier, romanArch, sailboat, watchtower } from './architecture.js'
@@ -8,6 +9,7 @@ import { belvedere, house, lampPost, lighthouse, palmTree, pier, romanArch, sail
 const limestone = [0xc79f76, 0xd4ae89, 0xb69b87, 0xe9c69e, 0xd4b795]
 const meadow = [0x9ea148, 0xb6ac52, 0xbabc6b, 0x7d8f39]
 const rock = [0x857a71, 0xb9a892, 0xd4ba9e, 0x9a8673]
+const fields = [0x88934b, 0x8fa651, 0xcaa651]
 const olive = [0x486736, 0x768944, 0x6a8245, 0x928e48]
 
 function relief(route, s) {
@@ -50,23 +52,39 @@ export function coastGround(route, s, side, w) {
   return mix(points[i][1], points[i + 1][1], clamp((w - a) / (b - a), 0, 1)) - p.y
 }
 
-export function coastSector({ route, from, to, index, rand, nature, solid, stone, high }) {
+export function coastSector({ route, from, to, index, rand, nature, solid, stone, high, placements }) {
   const count = 16
   const step = (to - from) / count
   const mid = (from + to) / 2
   const { cliff, inlet } = relief(route, mid)
-  const village = cliff < 0.47 || index % 7 === 1
+  const farm = farmPlot(route, from, to, cliff)
+  const village = !farm && (cliff < 0.47 || index % 7 === 1)
+  const density = Math.sin(mid / 91) + Math.cos(mid / 37)
+  const clearing = !village && !farm && density < -.85 && cliff < .72 && index % 2 === 0 &&
+    !keepClear(route, mid) && Math.abs(route.at(mid).curve) <= .01 && index % 23 !== 9
   const railing = index % 11 > 7
   let previous = edge(route, from)
+  const rows = [previous.right]
   for (let i = 1; i <= count; i++) {
     const s = from + step * i
     const next = edge(route, s)
+    // Terrasses intérieures seulement. Conserver les raccords du secteur,
+    // les accotements et le profil de la route.
+    if (i < count && (farm || (clearing && i >= 7 && i <= 9))) {
+      const y = route.at(s).y
+      next.right[1][1] = y + .09
+      next.right[2][1] = y + .22
+      if (farm) next.right[3][1] = y + .58
+    }
+    rows.push(next.right)
     for (let j = 0; j < next.left.length - 1; j++) {
       const col = pick(j === 0 ? meadow : j === 3 ? limestone : [0xbbada2, 0xbfb1a5, 0xc0ad98], rand)
       nature.quad(previous.left[j], next.left[j], next.left[j + 1], previous.left[j + 1], col)
     }
     for (let j = 0; j < next.right.length - 1; j++) {
-      const col = pick(j === 0 ? meadow : j < 4 && cliff > 0.54 ? limestone : (j >= 4 ? [0x67864d, 0x658449, 0x64804e] : olive), rand)
+      const field = farm && i > 1 && i < count && (j === 1 || j === 2)
+      const palette = j === 0 ? meadow : j >= 4 ? [0x67864d, 0x658449, 0x64804e] : cliff > .54 ? limestone : olive
+      const col = field ? fields[index % 3] : pick(palette, rand)
       nature.quad(previous.right[j], next.right[j], next.right[j + 1], previous.right[j + 1],
         tint(col, 0.91), tint(col, 1.11))
     }
@@ -89,17 +107,18 @@ export function coastSector({ route, from, to, index, rand, nature, solid, stone
       shrub(nature, rand, point(b, -4.99 - rand(), -0.27), 0.46 + rand() * 0.73,
         i % 4 === 1 || rand() < 0.43, high)
     }
-    if (rand() > 0.13 && !busy) {
+    const open = clearing && i >= 6 && i <= 11
+    if (rand() > 0.13 && !busy && !farm && !open) {
       const width = 0.68 + rand() * 1.65
       boulder(nature, rand, point(a, 5.03 + width * 1.58, 0.17), width, pick(limestone, rand), cliff + 0.33)
     }
-    if (cliff > 0.43 && !village && !busy) {
+    if (cliff > 0.43 && !village && !busy && !open) {
       const size = 2.2 + 3.42 * rand()
       boulder(nature, rand, point(a, 8.1 + size, 1.81 * cliff), size,
         pick(limestone, rand), 0.72 + 1.07 * rand())
     }
     const distance = 4.93 + 1.5 * rand()
-    if (!busy) {
+    if (!busy && !open && (!farm || i % 4 === 0)) {
       shrub(nature, rand, point(a, distance, (distance - 4.83) * 0.24),
         0.37 + rand() * 0.82, rand() > 0.64, high)
     }
@@ -114,12 +133,13 @@ export function coastSector({ route, from, to, index, rand, nature, solid, stone
     }
   }
 
-  for (let i = 0; i < (high ? 13 : 8); i++) {
+  plantRiviera({ route, from, to, index, high, placements, rows, farm, village, cliff, inlet, solid, density, clearing })
+  for (let i = 0; i < (high ? 10 : 7); i++) {
     const s = mix(from, to, rand())
     const p = route.at(s)
     const { cliff: slope } = relief(route, s)
-    const offset = 12 + rand() * 33
-    const y = Math.max(0, (offset < 15 ? (offset - 6) * 0.71 : (offset - 15) * 0.4 + 7) * slope)
+    const offset = 27 + rand() * 18
+    const y = ((offset - 15) * .4 + 7) * slope
     const place = point(p, offset, y - 1.85)
     if (rand() < 0.42) stonePine(nature, rand, place, 5 + rand() * 9.77, false)
     else cypress(nature, rand, place, 7 + rand() * 8.31)
@@ -134,7 +154,7 @@ export function coastSector({ route, from, to, index, rand, nature, solid, stone
       if (high && i === 1) palmTree(nature, rand, point(p, -5.1, -0.25, 3), 6.4 + rand() * 2.2)
     }
   }
-  const n = village ? 2 : 4
+  const n = farm ? 0 : village || clearing ? 2 : 4
   for (let i = 0; i < n; i++) {
     const p = route.at(mix(from, to, (i + 0.31 + rand() * 0.39) / n))
     const dist = 5.78 + 2.94 * rand()

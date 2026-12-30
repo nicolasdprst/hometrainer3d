@@ -222,11 +222,25 @@ function pad(b, a, z, side, inner, outer, ya, yz) {
 }
 
 // ground(s, side, lateral) : hauteur du terrain relative à la route.
-export function crowdSector({ route, from, to, index, high, crowd, solid, nature, ground }) {
+export function crowdSector({ route, from, to, index, high, crowd, solid, nature, ground, placements }) {
   const rand = randomSeed(index * 9277 + 1931)
   const motion = []
   const level = -0.05
   const stand = (s, side, w) => Math.max(level, ground(s, side, w))
+  // Un petit groupe en premier rang, sur le bas-côté opposé au muret.
+  const fans = route.id === 'riviera' && crowdDensity(route, from + 18) > .65
+  if (fans) {
+    const phase = randomSeed(0x46414e + index * 8951)
+    for (let i = 0; i < (high ? 2 : 1); i++) {
+      const s = 17 + 1.8 * i, p = route.at(from + s)
+      const farmer = (index + i) % 2 === 0
+      placements.push({
+        id: farmer ? 'modular_men/Farmer' : 'modular_women/Casual',
+        position: point(p, 5.06, stand(from + s, 1, 5.06) - .035), s,
+        yaw: yaw(p) - Math.PI / 2 + .28, height: farmer ? 1.84 : 1.69, phase: phase(), range: 62,
+      })
+    }
+  }
   const step = (to - from) / 24
   for (const side of [-1, 1]) {
     for (let s = from; s < to - 0.1; s += step) {
@@ -237,6 +251,7 @@ export function crowdSector({ route, from, to, index, high, crowd, solid, nature
       }
     }
     for (let s = from; s < to; s += 0.82) {
+      if (fans && side === 1 && s > from + 15.8 && s < from + (high ? 20 : 18.2)) continue
       const density = crowdDensity(route, s)
       for (let row = 0; row < (high ? 2 : 1); row++) {
         if (rand() >= density * (row ? 0.3 : 0.65)) continue

@@ -15,7 +15,7 @@ for (const name of (await readdir(output, { recursive: true, withFileTypes: true
   .sort()) {
   if (name === 'sw.js' || name === 'rouler.html') continue
   hash.update(name).update(await readFile(join(output, name)))
-  files.push('./' + name)
+  if (!name.startsWith('col-assets/')) files.push('./' + name)
 }
 const version = hash.digest('hex').slice(0, 16)
 await writeFile(join(output, 'sw.js'), template

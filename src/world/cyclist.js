@@ -7,7 +7,7 @@ import {
   SkinnedMesh, Sphere, Vector3,
 } from 'three'
 import { clamp, damp } from '../math.js'
-import { Batch, lerp, tint, yaw } from './geometry.js'
+import { Batch, tint, yaw } from './geometry.js'
 import { RiderPose, THIGH as thigh, SHIN as shin, HUMERUS, FOREARM } from './pose.js'
 import { BB, FRONT, REAR, SIGNS, bottlePosition, buildBike, buildPedals, buildWheel } from './bicycle.js'
 
@@ -26,6 +26,10 @@ function buildUpperBody(b, kit, detail) {
   b.loft([0,.33,-.413], [0,.438,-.535], [
     [0,.065], [.36,.064], [.65,.056], [.87,.055], [1,.05],
   ], tint(skin,.77), 14)
+  b.loft([0,.342,-.431], [0,.38,-.48], [
+    [0,.093,.09], [.77,.077,.075], [.78,.076,.074,stripe],
+    [.95,.072,.071,stripe], [1,.067,.067,stripe],
+  ], jersey, 16)
   b.tier = 1
   const sections = [
     [.007,.15,.116,bib], [.081,.155,.125,seam], [.13,.155,.131], [.29,.143,.123],
@@ -34,7 +38,6 @@ function buildUpperBody(b, kit, detail) {
   ]
   if (detail) jerseySurface(b, torso, neck, sections, 20)
   else b.loft(torso, neck, sections, jersey, 12)
-  b.tube(lerp(torso, neck, 1.008), lerp(torso, neck, 1.056), .084, stripe, 14, .08)
 
 }
 
@@ -219,7 +222,7 @@ export class Cyclist {
     }
     if (next.model !== this.kit.model || !this.models || next.frame !== this.kit.frame ||
         next.helmet !== this.kit.helmet || next.shell !== this.kit.shell || next.skin !== this.kit.skin ||
-        next.trim !== this.kit.trim || next.jersey !== this.kit.jersey) {
+        next.stripe !== this.kit.stripe || next.trim !== this.kit.trim || next.jersey !== this.kit.jersey) {
       // La roue pleine et les différents rayonnages changent le nombre de sommets.
       const previous = this.mesh.geometry
       const geometry = cyclistGeometry(next)

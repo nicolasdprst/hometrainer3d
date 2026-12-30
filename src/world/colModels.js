@@ -19,14 +19,14 @@ export function loadModels() {
 
 function prepare(human, bike) {
   const g = human.geometry
-  // Garder le cou sous la mâchoire. La tête et les mitaines sont animées
+  // Couper le modèle au col du maillot. La tête et les mitaines sont animées
   // dans le même lot que le vélo, y compris pendant le chargement du GLB.
   const positions = g.attributes.position
   const body = []
   for (let i = 0; i < human.userData.bodyIndices; i += 3) {
     const a = g.index.getX(i), b = g.index.getX(i+1), c = g.index.getX(i+2)
     const y = (positions.getY(a) + positions.getY(b) + positions.getY(c)) / 3
-    if (y < .638) body.push(a, b, c)
+    if (y < .625) body.push(a, b, c)
   }
   g.setIndex(body)
   const { _joint, _blend } = g.attributes
@@ -146,11 +146,8 @@ function material(source, parent, colors, human) {
         float bright = max(tex.r, max(tex.g, tex.b));
         float yellow = smoothstep(.025,.25, min(tex.r,tex.g)-tex.b) * smoothstep(.38,.72,tex.g/max(.001,tex.r));
         float arm = abs(vRest.x);
-        if (vRest.y > .4 && arm > .132 && arm < .34) {
+        if (vRest.y > .4 && arm > .115 && arm < .34) {
           diffuseColor.rgb = (arm>.297 && arm<.322 ? stripe : jersey) * (.58+.52*bright);
-        }
-        else if (vRest.y > .651) {
-          diffuseColor.rgb = mix(tex, jersey*bright, yellow);
         }
         else if (vRest.y < -.843) diffuseColor.rgb = shoes * bright;
         else if (vRest.y > -.31 && abs(vRest.x)<.225) {
