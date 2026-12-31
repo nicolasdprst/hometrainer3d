@@ -236,12 +236,18 @@ export class Cyclist {
     this.models?.setKit(next)
   }
 
-  update(rider, dt, time = 0) {
-    const { road, crank, wheel, speed } = rider
+  place(rider) {
+    const { road, speed } = rider
     this.root.position.set(road.x, road.y + 0.009, road.z)
     this.root.rotation.set(Math.atan(road.grade / 100), yaw(road), 0, 'YXZ')
     const steer = Math.atan2(rider.sideSpeed ?? 0, Math.max(speed, 4))
     this.root.rotation.y -= steer
+    return steer
+  }
+
+  update(rider, dt, time = 0) {
+    const { road, wheel, speed } = rider
+    const steer = this.place(rider)
     const angle = Math.atan(speed ** 2 * road.curve / 9.81) + 0.36 * steer
     this.lean = damp(this.lean, clamp(angle, -0.38, 0.38), 5, dt)
     this.mesh.rotation.z = -this.lean + this.pose.update(rider, dt, time, this.lean)

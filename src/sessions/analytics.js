@@ -34,7 +34,7 @@ export function samples(data) {
 }
 
 function durationAt(points, index) {
-  if (points.length === 1) return 1
+  if (points.length === 1 && points[0].t === 0) return 1
   const t = points[index].t
   const left = interval(t - (points[index - 1]?.t ?? 0))
   if (points[0].t > 0) return left
@@ -44,26 +44,38 @@ function durationAt(points, index) {
 // Une somme glissante par durée, bornée par les coupures de 10 secondes.
 // Une fenêtre est valide si les watts couvrent au moins 80 % de sa durée.
 function best(points, seconds) {
+  // Chaque mesure du recorder clôt un intervalle, y compris à t = 1.
+  const start = i => i === 0 ? 0 : points[i - 1].t
   let left = 0, energy = 0, valid = 0, result = null
-  const account = (i, sign) => {
-    const { watts, t } = points[i]
-    if (watts == null) return
-    const dt = sign * (t - points[i - 1].t)
-    valid += dt
-    energy += dt * watts
-  }
-  for (let i = 1; i < points.length; i++) {
-    const t = points[i].t
-    if (t - points[i - 1].t > 10) {
-      left = i
+  for (let i = 0; i < points.length; i++) {
+    const { t, watts } = points[i]
+    const dt = t - start(i)
+    if (dt > 10) {
+      left = i + 1
       energy = valid = 0
       continue
     }
-    account(i, 1)
-    while (left < i && t - points[left + 1].t >= seconds) account(++left, -1)
-    const span = t - points[left].t
-    if (span >= seconds && span <= seconds + 10 && valid >= seconds * .8) {
-      result = Math.max(result ?? 0, energy / valid)
+    if (watts != null) {
+      valid += dt
+      energy += dt * watts
+    }
+    const cutoff = t - seconds
+    while (left < i && points[left].t <= cutoff) {
+      const first = points[left]
+      if (first.watts != null) {
+        const duration = first.t - start(left)
+        valid -= duration
+        energy -= duration * first.watts
+      }
+      left++
+    }
+    if (start(left) > cutoff) continue
+    // Ne compter que la fraction du premier intervalle dans la fenêtre.
+    const firstWatts = points[left].watts
+    const excess = firstWatts == null ? 0 : cutoff - start(left)
+    const covered = valid - excess
+    if (covered >= seconds * .8) {
+      result = Math.max(result ?? 0, (energy - excess * (firstWatts ?? 0)) / covered)
     }
   }
   return result == null ? null : Math.round(result)

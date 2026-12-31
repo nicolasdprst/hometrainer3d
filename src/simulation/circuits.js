@@ -1,3 +1,5 @@
+import { clamp, mix, mod } from '../math.js'
+import { ROLLING } from './physics.js'
 import { createRoute } from './route.js'
 
 const coast = {
@@ -79,3 +81,69 @@ const alpine = {
 }
 
 export const circuits = [coast, forest, alpine].map(createRoute)
+
+// Chaque variante remplace quatre points entre deux raccords communs.
+// Coefficients de simulation à puissance égale, du sol compact au pavé disjoint.
+const green = { label: 'Facile', color: '#08794e', rolling: .008 }
+const red = { label: 'Difficile', color: '#c52b29', rolling: .013 }
+const black = { label: 'Très difficile', color: '#151923', rolling: .019 }
+
+const detours = [
+  { start: 4, difficulty: green, name: 'Pinède', surface: 'gravel', points: [
+    [-888, -412, 17], [-746, -395, 22], [-615, -476, 20], [-472, -535, 14],
+  ] },
+  { start: 12, difficulty: red, name: 'Lavandes', surface: 'cobbles', points: [
+    [262, -724, 19], [276, -564, 24], [416, -452, 22], [593, -428, 15],
+  ] },
+  { start: 21, difficulty: red, name: 'Blés dorés', surface: 'gravel', points: [
+    [875, 12, 12], [693, 86, 20], [558, 294, 22], [587, 524, 14],
+  ] },
+  { start: 30, difficulty: black, name: 'Gorges', surface: 'cobbles', points: [
+    [-52, 784, 20], [-83, 594, 27], [-276, 491, 24], [-465, 575, 17],
+  ] },
+]
+
+export const rivieraVariants = detours.map(({ name, surface, difficulty }, i) => ({
+  bit: 1 << i, name, difficulty, label: surface === 'gravel' ? 'Terre blanche' : 'Pavés',
+}))
+
+export function rivieraRoute(mask = 0) {
+  if (!mask) return circuits[0]
+  const anchors = coast.anchors.slice()
+  detours.forEach(({ start, points }, i) => {
+    if (mask & (1 << i)) anchors.splice(start + 1, points.length, ...points)
+  })
+  const route = createRoute({ ...coast, anchors, mask })
+  const span = route.length / Math.round(route.length / 52)
+  route.sectorSpan = span
+  const boundary = i => Math.round(route.anchorDistances[i] / span) * span
+  route.branches = detours.flatMap(({ start, surface }, i) => {
+    const variant = rivieraVariants[i]
+    if (!(mask & variant.bit)) return []
+    const from = boundary(start), to = boundary(start + 5)
+    return [{ ...variant, i, surface, from, to, entry: from + 2 * span, exit: to - 2 * span }]
+  })
+  route.branchAt = distance => {
+    const s = mod(distance, route.length)
+    return route.branches.find(b => s >= b.from && s < b.to)
+  }
+  route.sectorAt = distance => {
+    const s = mod(distance, route.length)
+    return route.branches.find(b => s >= b.entry && s < b.exit)
+  }
+  route.surfaceAt = distance => route.sectorAt(distance)?.surface ?? 'asphalt'
+  // La même route sert au joueur, aux adversaires et aux estimations de puissance.
+  const at = route.at
+  route.at = (distance, lateral, out) => {
+    const p = at(distance, lateral, out)
+    const b = route.sectorAt(distance)
+    p.rolling = ROLLING
+    if (b) {
+      const s = mod(distance, route.length)
+      const depth = Math.min(s - b.entry, b.exit - s)
+      p.rolling = mix(ROLLING, b.difficulty.rolling, clamp(depth / 6, 0, 1))
+    }
+    return p
+  }
+  return route
+}

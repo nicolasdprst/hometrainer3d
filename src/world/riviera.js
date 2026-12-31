@@ -4,7 +4,7 @@ import { keepClear } from './crowd.js'
 
 // Les rangs suivent les triangles effectivement dessinés par coastSector,
 // y compris la diagonale de chaque bande du talus.
-function surface(rows, row, band, t) {
+export function surface(rows, row, band, t) {
   const i = Math.floor(row), u = row - i
   const a = rows[i], b = rows[i + 1]
   return u > t
@@ -20,19 +20,21 @@ export function farmPlot(route, from, to, cliff) {
   return true
 }
 
-export function plantRiviera({ route, from, to, index, high, placements, rows, farm, village, inlet, cliff, solid, density, clearing }) {
+export function plantRiviera({ zone, route, from, to, index, high, placements, rows, farm, village, cliff, solid, density, clearing }) {
   const step = (to - from) / (rows.length - 1)
   const rand = randomSeed(0x524956 + index * 19001)
   function put(id, row, band, t, height, range, sink) {
     const position = up(surface(rows, row, band, t), -sink)
-    placements.push({ id, position, s: row * step, yaw: TAU * rand(), height, range })
+    const spread = id.includes('CommonTree') ? 1.24 + rand() * .24 : undefined
+    placements.push({ id, position, spread, s: row * step, yaw: TAU * rand(), height, range })
   }
   if (farm) {
     // Verger, pré et blé alternent au pied des falaises.
     if (index % 3 === 0) {
+      const fruit = index % 2 ? 'crops_pack/Orange_4' : 'crops_pack/Apple_4'
       for (let i = 2; i < 15; i += 2) {
-        put('crops_pack/Apple_4', i, 1, .73, 3.6 + rand() * .8, 130, .24)
-        if (high) put('crops_pack/Apple_4', i + .6, 2, .8, 3.8 + rand(), 130, .28)
+        put(fruit, i + .22 * rand(), 1, .73, 3.6 + rand() * .8, 130, .24)
+        if (high) put(fruit, i + .6, 2, .8, 3.8 + rand(), 130, .28)
       }
     } else if (index % 3 === 1) {
       farmstead({ route, from, step, rows, solid, placements, index, high })
@@ -50,7 +52,7 @@ export function plantRiviera({ route, from, to, index, high, placements, rows, f
   if (keepClear(route, mid) || Math.abs(route.at(mid).curve) > .01) return
   if (village) {
     // Dans le village, garder les façades et leurs accès libres.
-    if (inlet > 0) put('nature_pack/PalmTree_3', 8, 3, .85, 10 + rand() * 3, 150, .48)
+    if (zone.shore > .38) put('nature_pack/PalmTree_3', 8, 3, .6, 10 + rand() * 3, 150, .48)
     return
   }
   if (index % 23 === 9) return // arcade romaine
@@ -67,11 +69,11 @@ export function plantRiviera({ route, from, to, index, high, placements, rows, f
   }
   const start = 3 + rand() * 4
   for (let i = 0; i < (density > .3 ? 3 : 2); i++) {
-    put('nature_pack/CommonTree_4', start + 2.4 * i, 3, .24 + rand() * .25, 6 + rand() * 3, 142, .57)
+    put('nature_pack/CommonTree_4', start + 2.4 * i, 3, .24 + rand() * .25, 4.5 + rand() * 3, 142, .57)
   }
   if (cliff < .83) {
     for (let i = 0; i < (high ? 6 : 3); i++) {
-      put('nature_pack/Bush_2', start + .58 * i, 1, .44 + rand() * .35, 1 + rand() * .55, 74, .22)
+      put(zone.shore > .55 ? 'nature_pack/Plant_1' : 'nature_pack/Bush_2', start + .54 * i + .22 * rand(), 1, .24 + rand() * .52, .66 + rand() * .6, 74, .22)
     }
   }
 }
@@ -87,7 +89,7 @@ function farmstead({ route, from, step, rows, solid, placements, index, high }) 
   solid.box(up(center, -.99), stable ? 9.6 : 6, 2, 7.25, 0xc3ac91, facing(11), 0x78614e)
   placements.push({
     id: 'medieval_village_pack/' + house, farmhouse: true, s: 11 * step, position: center,
-    yaw: facing(11), height: stable ? 5 : 8.6, range: 210,
+    yaw: facing(11), height: stable ? 5 : 8.6, range: 310,
   })
   if (high) placements.push({
     id: 'medieval_village_pack/Well', s: 8 * step, position: up(surface(rows, 8, 1, .7), -.38),

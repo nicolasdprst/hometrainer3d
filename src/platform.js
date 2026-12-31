@@ -3,7 +3,7 @@ import { clamp } from './math.js'
 export const riderWeightRange = [45, 120]
 
 export const defaults = {
-  body: 75, bike: 9, quality: 'high', intensity: 70, wheel: 2105, circuit: 'riviera',
+  body: 75, bike: 9, quality: 'high', intensity: 70, wheel: 2105, circuit: 'riviera', detours: 0,
   count: 4, level: 'sport', workout: '', sound: true,
 }
 
@@ -20,6 +20,7 @@ export function loadSettings() {
   for (const [k, min, max] of [
     ['body', ...riderWeightRange], ['bike', 3, 60], ['intensity', 0, 100], ['wheel', 50, 3500], ['count', 0, 10],
   ]) values[k] = Number.isFinite(values[k]) ? clamp(values[k], min, max) : defaults[k]
+  if (!Number.isInteger(values.detours) || values.detours < 0 || values.detours > 15) values.detours = 0
   values.count = Math.round(values.count)
   if (!['easy', 'sport', 'race'].includes(values.level)) values.level = defaults.level
   if (!['high', 'medium'].includes(values.quality)) values.quality = defaults.quality

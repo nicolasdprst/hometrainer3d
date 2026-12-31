@@ -3,7 +3,7 @@ import { escape, number } from './format.js'
 import { profile } from './charts.js'
 import { inFullscreen, riderWeightRange } from '../platform.js'
 import { mountWardrobe } from './wardrobe.js'
-import { circuits } from '../simulation/circuits.js'
+import { circuits, rivieraRoute, rivieraVariants } from '../simulation/circuits.js'
 import { WORKOUT_CATEGORIES, WORKOUTS, workoutById, workoutProfileSvg } from '../simulation/workouts.js'
 
 const stages = ['Équipement', 'Parcours', 'Entraînement']
@@ -82,10 +82,23 @@ function courseCard(circuit, selected) {
   </button>`
 }
 
+function variantPicker(options) {
+  return `<div class="detours" role="group" aria-label="Variantes de la Corniche" ${options.circuit === 'riviera' ? '' : 'hidden'}>
+    <div>Variantes cumulables</div>
+    <button data-detour="0" aria-pressed="${!options.detours}">Côte seule</button>
+    ${rivieraVariants.map(({ bit, name, label, difficulty }) => `
+      <button data-detour="${bit}" aria-pressed="${!!(options.detours & bit)}">
+        <b>${name}</b><small><i style="background:${difficulty.color}"></i>${label} · ${difficulty.label}</small>
+      </button>`).join('')}
+  </div>`
+}
+
 function choose(options) {
   return `<section class="circuits">
       <h1>Parcours</h1>
-      ${circuits.map(c => courseCard(c, options.circuit === c.id)).join('')}
+      ${courseCard(rivieraRoute(options.detours), options.circuit === 'riviera')}
+      ${variantPicker(options)}
+      ${circuits.slice(1).map(c => courseCard(c, options.circuit === c.id)).join('')}
       <div class="action-row">
         <button class="secondary-button" data-action="start">Rouler ici</button>
         <button class="primary" data-action="training">Entraînement</button>
@@ -224,7 +237,18 @@ export class Menu {
     const { step, circuit, adjust, delta, action, workout, category } = button.dataset
     if (step !== undefined) this.show(Number(step))
     else if (adjust) this.setWeight(adjust, this.options[adjust] + Number(delta) * limits[adjust][2])
-    else if (circuit) {
+    else if (button.dataset.detour !== undefined) {
+      const bit = Number(button.dataset.detour)
+      const mask = bit ? this.options.detours ^ bit : 0
+      this.options.detours = mask
+      for (const item of this.el.querySelectorAll('[data-detour]')) {
+        const flag = Number(item.dataset.detour)
+        item.setAttribute('aria-pressed', flag ? !!(mask & flag) : !mask)
+      }
+      this.el.querySelector('[data-circuit="riviera"]').outerHTML = courseCard(rivieraRoute(mask), true)
+      this.save()
+    } else if (circuit) {
+      this.el.querySelector('.detours').hidden = circuit !== 'riviera'
       this.options.circuit = circuit
       this.el.querySelector('.destination').outerHTML = destination(circuits.find(c => c.id === circuit))
       for (const card of this.el.querySelectorAll('[data-circuit]')) card.setAttribute('aria-pressed', card === button)

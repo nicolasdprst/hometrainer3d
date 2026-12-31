@@ -1,5 +1,5 @@
 import { DoubleSide, MeshLambertMaterial, RepeatWrapping } from 'three'
-import { TAU, randomSeed } from '../math.js'
+import { TAU, clamp, randomSeed } from '../math.js'
 import { Batch, point, tint, up, yaw } from './geometry.js'
 import { paintedTexture } from './sky.js'
 
@@ -39,7 +39,13 @@ function asphalt() {
     ctx.fillRect(w - 47, 0, 13, h)
     ctx.fillRect(w / 2 - 7, h * 0.14, 14, h * 0.285)
     ctx.fillRect(w / 2 - 7, h * 0.64, 14, h * 0.285)
-    grit(ctx, w, h, rand, 21)
+    // Gravillons et usure des deux rives de la bande de roulement.
+    for (let i = 0; i < 7200; i++) {
+      const x = rand() ** 2 * 65
+      ctx.fillStyle = i % 2 ? '#f5dab841' : '#37354252'
+      ctx.fillRect(i % 3 ? x : w - x, rand() * h, 1 + 3 * rand(), 1 + 4 * rand())
+    }
+    grit(ctx, w, h, rand, 24)
   })
 }
 
@@ -75,14 +81,21 @@ function stone() {
   })
 }
 
-export function roadMaterials(anisotropy) {
+export function roadMaterials(anisotropy, branches) {
   const road = asphalt(), masonry = stone()
-  for (const tex of [road, masonry]) {
+  const extra = {}
+  for (const { surface } of branches ?? []) extra[surface] ??= countryRoad(surface === 'cobbles')
+  for (const tex of [road, masonry, ...Object.values(extra)]) {
     tex.wrapT = RepeatWrapping
     tex.anisotropy = anisotropy
   }
   const opts = { side: DoubleSide, vertexColors: true }
   return {
+    ...Object.fromEntries(Object.entries(extra).map(([key, map]) => {
+      const material = new MeshLambertMaterial({ ...opts, map })
+      material.userData.asphalt = road
+      return [key, material]
+    })),
     asphalt: new MeshLambertMaterial({ ...opts, map: road }),
     stone: new MeshLambertMaterial({ ...opts, map: masonry }),
     solid: new MeshLambertMaterial(opts),
@@ -95,12 +108,16 @@ export function buildAsphalt(route, from, to) {
   const b = new Batch({ uv: true })
   const n = Math.ceil((to - from) / 1.9)
   const repeats = Math.round(route.length / 16)
+  const sector = route.sectorAt?.((from + to) / 2)
   for (let i = 0; i <= n; i++) {
     const s = from + (to - from) * i / n
     const p = route.at(s)
     const v = s * repeats / route.length
+    // Dans le matériau mixte, le rouge indique la progression du raccord.
+    const blend = sector ? clamp(Math.min(s - sector.entry, sector.exit - s) / 6, 0, 1) : 1
     const j = b.vertex(point(p, -HALF_WIDTH), 0xffffff, 0, v)
     b.vertex(point(p, HALF_WIDTH), 0xffffff, 1, v)
+    if (sector) b.colors[3 * j] = b.colors[3 * j + 3] = blend
     if (i) b.indices.push(j - 2, j - 1, j + 1, j - 2, j + 1, j)
   }
   return b
@@ -162,4 +179,61 @@ export function chevron(b, p, side) {
   for (const dir of [-1, 1]) {
     b.quad(v(0.01, 0), v(0.256, 0), v(-0.027, dir * 0.344), v(-0.266, dir * 0.344), 0xffffff)
   }
+}
+
+function countryRoad(paved) {
+  const rand = randomSeed(paved ? 8402 : 1809)
+  return paintedTexture(768, 1536, (ctx, w, h) => {
+    ctx.fillStyle = paved ? '#554f46' : '#e3d2b1'
+    ctx.fillRect(0, 0, w, h)
+    if (paved) {
+      // Rangées légèrement cintrées, joints en quinconce et arêtes émoussées.
+      const shades = ['#9e998f', '#aaa59e', '#828083', '#ada090', '#928c82', '#aaa9a1', '#969799']
+      for (let y = -16; y <= h; y += 16) {
+        for (let x = -rand() * 23; x < w;) {
+          const size = 17 + rand() * 12
+          const row = y + Math.sin(x / w * Math.PI) * 5 + rand() * 1.6
+          const depth = 13.5 + rand() * 2
+          ctx.beginPath()
+          ctx.roundRect(x, row, size - 1.5, depth, [2 + rand(), 4, 2, 1 + 3 * rand()])
+          ctx.fillStyle = shades[Math.floor(rand() * shades.length)]
+          ctx.fill()
+          const bevel = ctx.createLinearGradient(x, row, x + 3, row + depth)
+          bevel.addColorStop(0, '#fff8dcb0')
+          bevel.addColorStop(.24, '#fffaf31c')
+          bevel.addColorStop(.72, '#35313506')
+          bevel.addColorStop(1, '#312723ac')
+          ctx.fillStyle = bevel
+          ctx.fill()
+          x += size
+        }
+      }
+    } else {
+      // Les traces plus compactes serpentent dans la poussière de calcaire.
+      for (const track of [.14, .36, .64, .86]) {
+        for (let y = 0; y < h; y += 4) {
+          const x = track * w + 9 * Math.sin(TAU * y / h + track * 9) + 2 * rand()
+          const dust = ctx.createLinearGradient(x - 76, 0, x + 76, 0)
+          dust.addColorStop(0, '#ad895000')
+          dust.addColorStop(.37, '#ad8d6130')
+          dust.addColorStop(.55, '#977b5290')
+          dust.addColorStop(1, '#c7a37500')
+          ctx.fillStyle = dust
+          ctx.fillRect(x - 76, y, 152, 4)
+        }
+      }
+    }
+    // Les gravillons s'accumulent au centre et sur les bas-côtés.
+    for (let i = 0; i < (paved ? 9000 : 47000); i++) {
+      const x = rand() * w, y = rand() * h
+      const margin = Math.min(x, w - x, Math.abs(x - .5 * w))
+      const size = .6 + rand() ** 3 * (margin < 70 ? 5 : 2)
+      if (paved && margin > 54) continue
+      ctx.fillStyle = '#533b2859'
+      ctx.fillRect(x, y, size, size * .82)
+      ctx.fillStyle = rand() > .33 ? '#fffcecce' : '#b59570ad'
+      ctx.fillRect(x, y, size * .86, size * .55)
+    }
+    grit(ctx, w, h, rand, paved ? 32 : 46)
+  })
 }

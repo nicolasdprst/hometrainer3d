@@ -1,19 +1,24 @@
 import { Box3, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { finishMaterial } from './finish.js'
 import { EnvironmentActors, disposeActors } from './environmentActors.js'
 
 const base = (import.meta.env?.BASE_URL ?? '/') + 'col-assets/'
 const palette = {
-  Green: 0x688640, DarkGreen: 0x426437, Green_Tree: 0x799442, DarkGreen_Tree: 0x557735,
-  RoofTiles: 0xb95836, RoofTiles_Red: 0xb95836, Windows: 0x224055,
+  Green: 0x68805a, DarkGreen: 0x385d4c, Green_Tree: 0x839653, DarkGreen_Tree: 0x526c42,
+  RoofTiles: 0xae593d, RoofTiles_Red: 0xae593d, Windows: 0x224055,
   Beige: 0xf1cf9f, Plaster: 0xffe1b4, Stone_Light: 0xb5ab96,
-  DarkRed: 0xdf5533, Yellow: 0xe7bd62,
+  DarkRed: 0xcc4934, Yellow: 0xefca79,
 }
 
 // Les GLB sélectionnés utilisent des aplats sans textures. Une couleur par
 // sommet permet de dessiner toutes les primitives compatibles en un appel.
-function prepare({ scene, animations }, material) {
+function prepare({ scene, animations }, path, uniforms, range) {
+  const kind = path.includes('Wheat_') ? 'wheat'
+    : /animals|spectators/.test(path) ? 'actor'
+    : /vegetation|agriculture/.test(path) ? 'foliage' : 'solid'
+  let material
   scene.updateMatrixWorld(true)
   const parts = [], skins = []
   scene.traverse(mesh => {
@@ -21,10 +26,25 @@ function prepare({ scene, animations }, material) {
     const g = mesh.geometry
     if (mesh.isSkinnedMesh) skins.push(mesh)
     else g.applyMatrix4(mesh.matrixWorld)
-    g.deleteAttribute('uv')
+    // Les primitives retenues ont les mêmes paramètres PBR par fichier.
+    // Conserver UV, normales et propriétés du matériau original.
+    if (!material) {
+      material = mesh.material.clone()
+      material.vertexColors = true
+      material.color.setHex(0xffffff)
+      if (uniforms) finishMaterial(material, kind, uniforms, range)
+    }
     const color = palette[mesh.material.name] ? new Color(palette[mesh.material.name]) : mesh.material.color
     const rgb = new Float32Array(3 * g.attributes.position.count)
-    for (let i = 0; i < rgb.length; i += 3) color.toArray(rgb, i)
+    const original = g.attributes.color
+    for (let i = 0; i < rgb.length; i += 3) {
+      color.toArray(rgb, i)
+      if (original) {
+        rgb[i] *= original.getX(i / 3)
+        rgb[i + 1] *= original.getY(i / 3)
+        rgb[i + 2] *= original.getZ(i / 3)
+      }
+    }
     g.setAttribute('color', new Float32BufferAttribute(rgb, 3))
     parts.push(g)
   })
@@ -46,10 +66,17 @@ function prepare({ scene, animations }, material) {
     root.scale.setScalar(scale)
     root.position.set(-center.x, -box.min.y, -center.z).multiplyScalar(scale)
     const clips = animations.filter(a => /\|(Idle|Eating)$/.test(a.name))
-    return { scene: root, geometry, clips, pool: [] }
+    return { scene: root, geometry, material, clips, pool: [] }
   }
   geometry.translate(-center.x, -box.min.y, -center.z).scale(scale, scale, scale)
-  return { geometry }
+  if (kind === 'foliage') {
+    const { color, position } = geometry.attributes
+    for (let i = 0; i < color.count; i++) {
+      const k = .64 + .57 * position.getY(i)
+      color.setXYZ(i, k * color.getX(i), k * color.getY(i), k * color.getZ(i))
+    }
+  }
+  return { geometry, material }
 }
 
 function instantiate(batch, geometry, material) {
@@ -58,8 +85,12 @@ function instantiate(batch, geometry, material) {
   mesh.receiveShadow = true
   const transform = new Matrix4(), scale = new Vector3()
   const width = batch.id === 'crops_pack/Wheat_4' ? 2.8 : 1
-  batch.items.forEach(({ position, yaw, height }, i) => {
-    transform.makeRotationY(yaw).scale(scale.set(height * width, height, height * width))
+  batch.items.forEach(({ position, yaw, height, spread = width }, i) => {
+    transform.makeRotationY(yaw).scale(scale.set(height * spread, height, height * spread))
+    if (batch.id.startsWith('nature_pack/') || batch.id.startsWith('crops_pack/')) {
+      const tone = .96 + .09 * Math.sin(position[0] * 5 + position[2])
+      mesh.setColorAt(i, new Color(tone, .98 * tone, .9 * tone))
+    }
     mesh.setMatrixAt(i, transform.setPosition(...position))
   })
   mesh.computeBoundingSphere()
@@ -69,8 +100,7 @@ function instantiate(batch, geometry, material) {
 // Cache borné par la sélection publiée, partagé entre secteurs d'une sortie.
 // Seuls les buffers d'instances appartiennent au secteur.
 export class Environment {
-  constructor(materials) {
-    this.materials = materials
+  constructor() {
     this.actors = new EnvironmentActors()
     this.loader = new GLTFLoader()
     this.cache = new Map()
@@ -79,10 +109,10 @@ export class Environment {
     this.running = 0
   }
 
-  load(path) {
+  load(path, range) {
     if (!this.cache.has(path)) {
       this.cache.set(path, new Promise(resolve => {
-        this.queue.push({ path, resolve })
+        this.queue.push({ path, range, resolve })
         this.pump()
       }))
     }
@@ -91,10 +121,10 @@ export class Environment {
 
   pump() {
     while (this.queue.length && this.running < 4) {
-      const { path, resolve } = this.queue.shift()
+      const { path, range, resolve } = this.queue.shift()
       this.running++
       this.loader.loadAsync(base + path).then(gltf =>
-        this.disposed ? null : prepare(gltf, this.materials.solid)
+        this.disposed ? null : prepare(gltf, path, this.uniforms, range)
       ).catch(() => {
         this.cache.delete(path)
         return null
@@ -118,13 +148,17 @@ export class Environment {
       batches.get(p.id).items.push(p)
     }
     group.userData.batches = [...batches.values()]
+    for (const batch of group.userData.batches) batch.items.sort((a, b) => a.s - b.s)
   }
 
   update(group, delta, high) {
     for (const batch of group.userData.batches) {
       const ahead = delta + (batch.items[0].s + batch.items.at(-1).s) / 2
       const d = Math.abs(ahead)
-      const visible = group.visible && ahead > -32 && d < batch.range * (high ? 1 : .8)
+      // Déclencher le lot au premier rang du champ, pas à son centre.
+      const start = delta + batch.items[0].s
+      const range = batch.range * (high ? 1 : .8)
+      const visible = group.visible && ahead > -32 && start < range
       const near = high && d < (batch.near ? 52 : 42)
       batch.visible = visible
       batch.distance = d
@@ -134,11 +168,24 @@ export class Environment {
         else this.actors.hide(batch)
         continue
       }
+      // Limiter le dessin au préfixe du lot qui entre dans le fondu.
+      // La sphère englobante reste celle du lot complet.
+      let count = visible ? batch.items.length : 0
+      while (count && delta + batch.items[count - 1].s > range + 4) count--
+      batch.count = count
       if (batch.mesh) {
+        batch.mesh.count = count
         batch.mesh.visible = visible
+        batch.mesh.castShadow = high && d < 30 && batch.items[0].height > 2
         if (batch.fallback) batch.fallback.visible = !visible
       }
-      if (ahead < -32 || d > batch.range + 45 || batch.near === near) continue
+      if (ahead < -32 || start > range + 64) continue
+      // Anticiper le LOD proche sans remplacer prématurément la silhouette.
+      if (high && !near && d < 72 && batch.detail && !batch.prefetched) {
+        batch.prefetched = true
+        this.load(batch.detail, batch.fadeRange)
+      }
+      if (batch.near === near) continue
       batch.near = near
       this.request(group, batch, near, high)
     }
@@ -151,7 +198,10 @@ export class Environment {
     if (!asset || !group.parent) return
     const path = (near ? asset.lods[0] : asset.lods[1] ?? asset.lods[0]).path
     if (path === batch.path) return
-    const model = await this.load(path)
+    if (asset.lods[1]) batch.detail = asset.lods[0].path
+    // Les façades ont déjà une silhouette procédurale de secours.
+    batch.fadeRange = batch.fallback ? 0 : batch.range
+    const model = await this.load(path, batch.fadeRange)
     if (!model || !group.parent || batch.near !== near) return
     if (model.scene) {
       batch.template = model
@@ -161,10 +211,14 @@ export class Environment {
     const { geometry } = model
     if (batch.mesh) {
       batch.mesh.geometry = geometry
+      batch.mesh.material = model.material
+      batch.mesh.count = batch.items.length
       batch.mesh.computeBoundingSphere()
+      batch.mesh.count = batch.count
     } else {
-      const kind = asset.category === 'buildings' ? 'solid' : batch.id === 'crops_pack/Wheat_4' ? 'wheat' : 'nature'
-      batch.mesh = instantiate(batch, geometry, this.materials[kind])
+      batch.mesh = instantiate(batch, geometry, model.material)
+      batch.mesh.castShadow = high && batch.distance < 30 && batch.items[0].height > 2
+      batch.mesh.count = batch.count
       batch.mesh.visible = batch.visible
       if (batch.fallback) batch.fallback.visible = !batch.visible
       group.add(batch.mesh)
@@ -183,6 +237,7 @@ export class Environment {
     this.queue.length = 0
     for (const model of this.resources) {
       if (model.pool) disposeActors(model)
+      model.material.dispose()
       model.geometry.dispose()
     }
     this.resources.clear()

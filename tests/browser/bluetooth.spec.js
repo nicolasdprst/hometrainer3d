@@ -39,7 +39,7 @@ test('Web Bluetooth de Chrome · sélection, découverte, abonnement et reconnex
     selected.add(id)
     await cdp.send('DeviceAccess.selectPrompt', { id, deviceId: device.id })
   })
-  central.on('BluetoothEmulation.gattOperationReceived', async ({ type }) => {
+  central.on('BluetoothEmulation.gattOperationReceived', async ({ type, address }) => {
     if (type === 'connection') connections.push(type)
     await ble('simulateGATTOperationResponse', { type, address, code: 0 })
   })

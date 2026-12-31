@@ -2,6 +2,8 @@ import {
   Mesh, MeshBasicMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene,
   Vector3, WebGLRenderer,
 } from 'three'
+import { packDebug } from './packDebug.js'
+import { TICK } from '../simulation/ride.js'
 import { gap } from '../simulation/peloton.js'
 import { clamp, damp } from '../math.js'
 import { Cyclist } from './cyclist.js'
@@ -34,8 +36,12 @@ function contactMaterial() {
 export class RideRenderer {
   constructor(canvas, quality) {
     this.gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false })
+    const gl = this.gl.getContext()
+    this.multisampled = gl.getParameter(gl.SAMPLES) > 1
     this.gl.shadowMap.enabled = true
     this.gl.shadowMap.type = PCFShadowMap
+    this.resolution = 1
+    this.samples = this.frameTime = 0
     this.quality = quality
     this.canvas = canvas
     this.resize = new ResizeObserver(() => this.fit())
@@ -45,25 +51,30 @@ export class RideRenderer {
     this.location = new Vector3()
     this.previous = new Vector3()
     this.travel = new Vector3()
+    this.lookPoint = {}
+    this.cameraPoint = {}
+    this.skyPoint = {}
     this.viewIndex = 0
     this.contact = contactMaterial()
   }
 
-  fit() {
+  fit(redraw = true) {
     const { clientWidth: w, clientHeight: h } = this.canvas
     if (!w || !h) return
     const limit = this.quality === 'high' ? 2400000 : 1250000
     const ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(limit / (w * h)))
-    this.gl.setPixelRatio(ratio)
+    this.gl.setPixelRatio(ratio * this.resolution)
     this.gl.setSize(w, h, false)
     this.atmosphere?.uniforms.uPixel.value.set(2 / this.canvas.width, 2 / this.canvas.height)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
-    if (this.ride) this.draw(0)
+    if (this.ride && redraw) this.draw(0)
   }
 
   setQuality(quality) {
     if (quality === this.quality) return
+    this.resolution = 1
+    this.samples = this.frameTime = 0
     this.quality = quality
     this.atmosphere?.quality(quality)
     if (this.atmosphere) this.atmosphere.uniforms.uDetail.value = quality === 'high' ? 1 : 0
@@ -72,18 +83,32 @@ export class RideRenderer {
   }
 
   start(ride) {
+    this.resolution = 1
+    this.samples = this.frameTime = 0
     this.scene = new Scene()
     this.ride = ride
+    if (new URLSearchParams(location.search).has('debugPack')) this.debug = packDebug(ride)
     this.atmosphere = new Atmosphere(this.scene, this.quality, ride.route.id)
     this.landscape = new Landscape(this.scene, ride.route, this.quality, Math.min(8, this.gl.capabilities.getMaxAnisotropy()))
     const { uniforms } = this.atmosphere
+    if (this.landscape.assets) {
+      this.landscape.assets.uniforms = uniforms
+      this.landscape.assets.actors.contact = this.contact
+    }
+    uniforms.uMultisampled = { value: this.multisampled }
     uniforms.uDetail = { value: this.quality === 'high' ? 1 : 0 }
-    for (const [kind, mat] of Object.entries(this.landscape.materials)) finishMaterial(mat, kind, uniforms)
+    for (const [kind, mat] of Object.entries(this.landscape.materials)) {
+      if (ride.route.id === 'riviera' && (kind === 'nature' || kind === 'crowd')) {
+        mat.defines = { ...mat.defines, SECTOR_TIERS: 1 }
+      }
+      if (kind !== 'sign') finishMaterial(mat, kind, uniforms)
+    }
     this.runners = new Runners(this.scene, ride.route)
     finishMaterial(this.runners.material, 'runner', uniforms)
     this.player = new Cyclist(resolveKit(loadLook()))
     finishMaterial(this.player.mesh.material, 'cyclist', uniforms)
     this.followers = []
+    this.byKit = Array.from({ length: 20 }, () => ({ slots: [], used: 0 }))
     this.createFollower = bot => {
       const kit = {
         jersey: bot.jersey,
@@ -99,7 +124,8 @@ export class RideRenderer {
       shadow.rotation.x = -Math.PI / 2
       model.root.add(shadow)
       this.scene.add(model.root)
-      return { bot, model, shadow }
+      // L'affectation du bot et son horodatage se font ensemble après la première pose.
+      return { bot: null, animated: 0, model, shadow }
     }
     this.shadow = new Mesh(new PlaneGeometry(0.88, 2.64), this.contact)
     this.shadow.rotation.x = -Math.PI / 2
@@ -115,14 +141,13 @@ export class RideRenderer {
     return views[this.viewIndex].label
   }
 
-  frameCamera(dt) {
-    const { rider, route } = this.ride
+  frameCamera(dt, rider = this.ride.rider) {
+    const { route } = this.ride
     const view = views[this.viewIndex]
     const { camera } = this
-    const look = route.at(rider.distance + view.ahead, rider.lane * 0.61)
+    const look = route.at(rider.distance + view.ahead, view.side ? rider.lane : rider.lane * 0.61, this.lookPoint)
     const offset = view.side ? view.offset * (this.side ?? 1) : view.offset
-    const position = route.at(rider.distance - view.distance, rider.lane + offset)
-    if (view.side) route.at(rider.distance + view.ahead, rider.lane, look)
+    const position = route.at(rider.distance - view.distance, rider.lane + offset, this.cameraPoint)
     this.location.set(position.x, position.y + view.height, position.z)
     this.focus.set(look.x, look.y + view.aim, look.z)
     // Amortir le changement de direction et le basculement entre caméras,
@@ -149,17 +174,32 @@ export class RideRenderer {
     }
   }
 
+  // Deux secondes à 60 Hz avant de modifier la résolution. Les pauses,
+  // téléportations et compilations isolées ne doivent pas changer de profil.
+  adaptResolution(dt) {
+    if (dt <= 0 || dt > .25 || this.ride.route.id !== 'riviera') return
+    this.frameTime += dt
+    if (++this.samples < 120) return
+    const ms = this.frameTime * 1000 / this.samples
+    this.samples = this.frameTime = 0
+    const scale = clamp(this.resolution + (ms > 20 ? -.1 : ms < 17.3 ? .05 : 0), .75, 1)
+    if (Math.abs(scale - this.resolution) < .01) return
+    this.resolution = scale
+    this.fit(false)
+  }
+
   draw(dt) {
+    this.adaptResolution(dt)
     const { rider, route, time } = this.ride
     this.atmosphere.setSky(this.ride.climate)
     this.landscape.update(rider.distance, dt)
-    this.player.update(rider, dt, time)
+    const alphaPose = dt && !this.ride.paused ? this.ride.remainder / TICK : 1
+    const pose = this.interpolate(rider, alphaPose)
+    this.player.update(pose, dt, time)
     this.runners.update(rider.distance, time)
     const visibleDistance = Math.min(240, 2.2 / this.scene.fog.density)
-    for (const entry of this.followers) {
-      entry.model.root.visible = false
-      entry.bot = null
-    }
+    for (const pool of this.byKit) pool.used = 0
+    for (const entry of this.followers) entry.model.root.visible = false
     for (const bot of this.ride.bots) {
       const meters = gap(rider.distance, bot.distance, route.length)
       if (meters <= -3.2 || meters >= visibleDistance) continue
@@ -169,27 +209,53 @@ export class RideRenderer {
       const alpha = clamp((meters + (close ? 1.94 : 3.2)) / 1.76, 0, 1)
       if (alpha <= .02) continue
       // Les couleurs du maillot, du casque et de la peau se répètent tous les 20 vélos.
-      const kit = bot.index % 20
-      let entry = this.followers.find(slot => !slot.bot && slot.kit === kit)
+      const pool = this.byKit[bot.index % 20]
+      let entry = pool.slots[pool.used++]
       if (!entry) {
         entry = this.createFollower(bot)
-        entry.kit = kit
+        pool.slots.push(entry)
         this.followers.push(entry)
       }
-      entry.bot = bot
       const { model, shadow } = entry
       model.root.visible = true
       model.mesh.material.opacity = alpha * clamp((visibleDistance - meters) / 30, 0, 1)
       model.mesh.castShadow = meters < 42 && alpha > 0.64
       shadow.visible = meters < 44 && alpha > 0.55
-      model.update(bot, dt, time)
+      const visual = this.interpolate(bot, alphaPose)
+      const interval = bot.simulationLevel === 'near' ? 0 : bot.simulationLevel === 'mid' ? 1 / 30 : 1 / 12
+      // Conserver la translation à chaque image, espacer seulement la pose du squelette.
+      if (dt && entry.bot === bot && time - entry.animated < interval) model.place(visual)
+      else {
+        const elapsed = entry.bot === bot && dt ? Math.min(.1, time - entry.animated) : dt
+        model.update(visual, elapsed, time)
+        entry.animated = time
+        entry.bot = bot
+      }
     }
-    this.frameCamera(dt)
-    this.atmosphere.update(this.camera, route.at(rider.distance + 9), time)
+    this.frameCamera(dt, pose)
+    this.atmosphere.update(this.camera, route.at(rider.distance + 9, 0, this.skyPoint), time)
     this.gl.render(this.scene, this.camera)
+    this.debug?.draw(this.gl.info.render.calls)
+  }
+
+  interpolate(rider, fraction) {
+    if (fraction >= 1 || rider.previousLane == null) return rider
+    const pose = rider.visual ??= { road: {}, index: rider.index, body: rider.body, phase: rider.phase }
+    pose.speed = rider.speed
+    pose.sideSpeed = rider.sideSpeed
+    pose.cadence = rider.cadence
+    pose.watts = rider.watts
+    pose.wheel = rider.wheel
+    pose.crank = rider.crank
+    pose.distance = rider.previous + (rider.distance - rider.previous) * fraction
+    pose.lane = rider.previousLane + (rider.lane - rider.previousLane) * fraction
+    this.ride.route.at(pose.distance, pose.lane, pose.road)
+    return pose
   }
 
   end() {
+    this.debug?.dispose()
+    this.debug = null
     this.ride = null
     this.player?.dispose()
     this.runners?.dispose()
@@ -199,6 +265,7 @@ export class RideRenderer {
       shadow.geometry.dispose()
     }
     this.followers = []
+    this.byKit = null
     this.createFollower = null
     this.shadow?.geometry.dispose()
     this.landscape?.dispose()

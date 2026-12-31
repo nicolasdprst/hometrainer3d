@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, Sphere } from 'three'
 import { mod } from '../math.js'
+import { sectorSigns } from './sectorSigns.js'
 import { roadMaterials } from './road.js'
 import { Environment } from './environment.js'
 import { buildSector } from './sector.js'
@@ -36,10 +37,10 @@ export class Landscape {
     this.route = route
     this.count = Math.round(route.length / 52)
     this.span = route.length / this.count
-    this.materials = roadMaterials(anisotropy)
+    this.materials = roadMaterials(anisotropy, route.branches)
+    if (route.branches) this.materials.sign = sectorSigns(route.branches)
     if (route.id === 'riviera' && import.meta.env?.MODE !== 'portable') {
-      this.materials.wheat = this.materials.nature.clone()
-      this.assets = new Environment(this.materials)
+      this.assets = new Environment()
     }
     this.sectors = new Map()
     this.quality(quality)
@@ -76,8 +77,18 @@ export class Landscape {
     for (const [kind, geometry] of Object.entries(meshes)) {
       const mesh = new Mesh(geometry, this.materials[kind === 'farmhouse' ? 'solid' : kind])
       mesh.name = kind
+      // Ne projeter que la silhouette des buissons et des pins, sans
+      // les pétales ni les brins d’herbe du dernier niveau de détail.
+      if (this.assets && kind === 'nature') {
+        let saved
+        mesh.onBeforeShadow = () => {
+          saved = geometry.drawRange.count
+          geometry.drawRange.count = Math.min(saved, geometry.userData.ranges[1])
+        }
+        mesh.onAfterShadow = () => { geometry.drawRange.count = saved }
+      }
       mesh.receiveShadow = true
-      mesh.userData.caster = kind !== 'asphalt'
+      mesh.userData.caster = !['asphalt', 'gravel', 'cobbles'].includes(kind)
       group.add(mesh)
     }
     this.assets?.attach(group, placements)
@@ -128,7 +139,7 @@ export class Landscape {
     if (!moved) return
     this.prepared = null
     this.expected = mod(current + this.front + 1, this.count)
-    this.worker?.postMessage({ id: this.route.id, index: this.expected, span: this.span, high: this.high })
+    this.worker?.postMessage({ id: this.route.id, mask: this.route.mask, index: this.expected, span: this.span, high: this.high })
   }
 
   dispose() {

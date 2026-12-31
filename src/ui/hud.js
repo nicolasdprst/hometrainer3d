@@ -4,6 +4,7 @@ import { gap } from '../simulation/peloton.js'
 import { powerTargetStatus, stepTargetWatts, workoutProfileSvg, workoutProgress } from '../simulation/workouts.js'
 import { icon } from './icons.js'
 import { duration, escape, number, rangeFill, setText, slope } from './format.js'
+import { createWheelGuide, wheelGuide } from './wheelGuide.js'
 import { createMap, profile } from './charts.js'
 
 const weather = {
@@ -62,10 +63,11 @@ export class Hud {
         ${instrument('distance', 'Route', 'Distance', 'km')}
         ${instrument('gain', 'Mountain', 'Dénivelé positif', 'm D+')}
       </div>
+      ${wheelGuide}
       <div class="workout-banner" data-value="workoutBanner" role="status" hidden></div>
       <div class="right-stack">
         <div class="navigation ride-panel">
-          <div class="map-title">${ride.route.name}</div>
+          <div class="map-title" data-value="mapTitle">${ride.route.name}</div>
           <div class="conditions-line"><span data-value="weather"></span><span data-value="clock" aria-label="Heure sur le circuit"></span></div>
           <div class="map-wrap"></div>
           <div class="map-stats">
@@ -104,9 +106,11 @@ export class Hud {
       </div>
     `
     this.fields = Object.fromEntries([...el.querySelectorAll('[data-value]')].map(e => [e.dataset.value, e]))
+    this.updateWheelGuide = createWheelGuide(el.querySelector('.wheel-guide'), this.fields)
     this.wattsBox = el.querySelector('.watts')
     this.notice = el.querySelector('.race-message')
     this.updatePosition = createMap(ride.route, el.querySelector('.map-wrap'), ride.bots.length <= 10 ? ride.bots : [])
+    this.playerRanking = el.querySelector('[data-ranking="player"]')
     this.rankings = { ahead: el.querySelector('[data-ranking="ahead"]'), behind: el.querySelector('[data-ranking="behind"]') }
     if (demo) {
       this.range = el.querySelector('#demoW')
@@ -169,6 +173,12 @@ export class Hud {
     setText(fields.heartRate, number(metrics.heartRate))
     fields.heartRate.parentElement.hidden = metrics.heartRate == null
     setText(fields.cadence, number(metrics.cadence))
+    if (route.branchAt) {
+      const branch = route.branchAt(rider.distance)
+      const surface = route.surfaceAt(rider.distance)
+      const suffix = surface === "gravel" ? " · Strade Bianche" : surface === "cobbles" ? " · Pavés" : ""
+      setText(fields.mapTitle, branch ? branch.name + suffix : route.name)
+    }
     setText(fields.distance, number(rider.distance / 1000, 2))
     setText(fields.gain, number(gain))
     setText(fields.slope, slope(rider.road.grade))
@@ -177,8 +187,9 @@ export class Hud {
     fields.draft.parentElement.hidden = rider.draft < 0.035
     if (rider.draft >= 0.035) {
       const gainKmh = rider.speed * 3.6 * (1 - (1 - rider.draft) ** (1 / 3))
-      setText(fields.draft, `+${number(gainKmh, 1)} km/h (−${number(rider.draft * 100)} %)`)
+      setText(fields.draft, `+${number(gainKmh, 1)} km/h`)
     }
+    this.updateWheelGuide(this.ride)
     this.updatePosition(rider)
     this.updateLeaderboard(rider)
   }
@@ -238,23 +249,48 @@ export class Hud {
       : state.step.effort_cue ?? ''
     fields.workoutCue.hidden = !cue
     setText(fields.workoutCue, cue)
-    fields.workoutChart.innerHTML = workoutProfileSvg(workout, state.progress)
+    if (this.chartWorkout !== workout) {
+      this.chartWorkout = workout
+      fields.workoutChart.innerHTML = workoutProfileSvg(workout, state.progress)
+      this.cursor = fields.workoutChart.querySelector('line')
+      this.shade = this.cursor.previousElementSibling
+    }
+    const x = (state.progress * this.cursor.ownerSVGElement.viewBox.baseVal.width).toFixed(2)
+    if (this.cursor.getAttribute('x1') !== x) {
+      this.shade.setAttribute('width', x)
+      this.cursor.setAttribute('x1', x)
+      this.cursor.setAttribute('x2', x)
+    }
   }
 
   updateLeaderboard(rider) {
     const length = this.ride.route.length
-    const riders = this.ride.bots.map(bot => ({ bot, delta: gap(rider.distance, bot.distance, length) }))
-    const row = ({ bot, delta }) => {
+    // Deux voisins de chaque côté, dans l’ordre initial en cas d’égalité.
+    const ahead = [], behind = []
+    for (const bot of this.ride.bots) {
+      const delta = gap(rider.distance, bot.distance, length)
+      const pair = delta >= 0 ? ahead : behind
       const meters = Math.abs(delta)
+      if (pair.length === 2 && meters >= pair[1].meters) continue
+      if (pair.length && meters < pair[0].meters) {
+        pair[1] = pair[0]
+        pair[0] = { bot, meters }
+      } else pair[pair.length ? 1 : 0] = { bot, meters }
+    }
+    const row = ({ bot, meters }) => {
       const distance = meters >= 1000 ? number(meters / 1000, 2) + ' km'
         : number(meters, meters < 10 ? 1 : 0) + ' m'
       return `<div class="rank-row"><span><i style="background:#${bot.jersey.toString(16).padStart(6, '0')}"></i>${bot.name}</span><b>${number(bot.watts / bot.body, 1)}</b><span>${distance}</span></div>`
     }
-    // Ahead is shown from the furthest visible rider to the nearest one,
-    // so the list reads like the road order toward the player.
-    this.rankings.ahead.innerHTML = riders.filter(item => item.delta >= 0).sort((a, b) => a.delta - b.delta).slice(0, 2).reverse().map(row).join('') || '<div class="rank-empty">—</div>'
-    this.rankings.behind.innerHTML = riders.filter(item => item.delta < 0).sort((a, b) => b.delta - a.delta).slice(0, 2).map(row).join('') || '<div class="rank-empty">—</div>'
-    setText(this.el.querySelector('[data-ranking="player"]'), this.ride.metrics.power == null ? '—' : number(rider.watts / rider.body, 1))
+    const render = (side, pair) => {
+      const html = pair.map(row).join('') || '<div class="rank-empty">—</div>'
+      if (this.rankings[side + 'Html'] === html) return
+      this.rankings[side + 'Html'] = html
+      this.rankings[side].innerHTML = html
+    }
+    render('ahead', ahead.reverse())
+    render('behind', behind)
+    setText(this.playerRanking, this.ride.metrics.power == null ? '—' : number(rider.watts / rider.body, 1))
   }
 
   message(text) {

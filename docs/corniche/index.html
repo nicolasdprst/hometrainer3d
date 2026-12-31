@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COL. · Corniche d’Azur</title>
+<style>
+*{box-sizing:border-box}
+body{margin:3% auto;padding:0 20px;max-width:1100px;background:#112b29;color:#fff4db;font:16px/1.5 system-ui}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(22px,4vw,36px);margin:0} b{color:#ffb985}
+select{font:inherit;border:1px solid #86a79c;padding:8px 14px;border-radius:6px;color:inherit;background:#203d39}
+figure{margin:20px 0 12px;position:relative;overflow:hidden;border-radius:10px;aspect-ratio:16/9}
+img{position:absolute;width:100%;height:100%;inset:0}
+#after{clip-path:inset(0 0 0 var(--split,50%))}
+figure::after{content:"";position:absolute;inset:0 auto 0 var(--split,50%);border-left:2px solid white;pointer-events:none}
+input{flex:1;accent-color:#ffb985}
+label{font-weight:600} p{color:#bdd2ca}
+</style>
+<header><h1><b>COL.</b> Corniche d’Azur</h1>
+<select id="view" aria-label="Point de vue">
+<option value="359">Prairie · 359 m</option>
+<option value="64_5">Public · 64 m</option>
+<option value="140">Corniche · 140 m</option>
+<option value="270">Village · 270 m</option>
+<option value="321_7">Verger · 321 m</option>
+<option value="367_7">Étable · 367 m</option>
+<option value="413_8">Moisson · 413 m</option>
+<option value="540">Ferme · 540 m</option>
+<option value="1048_12">Clairière · 1 048 m</option>
+<option value="3865_8">Renard · 3 865 m</option>
+</select></header>
+<figure><img id="before" alt="Avant la refonte"><img id="after" alt="Après la refonte"></figure>
+<footer><label for="slider">Avant</label><input id="slider" type="range" value="50" aria-label="Séparation des deux vues"><b>Après</b></footer>
+<p>Choisissez un point du parcours et déplacez le curseur pour comparer les deux rendus au même endroit. Captures WebGL en haute qualité à 960 × 540.</p>
+<script>
+const view=document.querySelector('#view'), slider=document.querySelector('#slider')
+view.onchange=()=>{
+  document.querySelector('#before').src='avant-'+view.value+'.jpg'
+  document.querySelector('#after').src='apres-'+view.value+'.jpg'
+}
+slider.oninput=()=>document.querySelector('figure').style.setProperty('--split',slider.value+'%')
+view.onchange()
+</script>
+</html>

@@ -41,10 +41,29 @@ export const surface = {
     float tracks = 1. - smoothstep(.04,.2, abs(side-.5));
     float crack = (1.-smoothstep(.0,.008, abs(grain(vWorld.xz*.11)-.5))) * smoothstep(.6,.72, patches);
     float dust = smoothstep(.82,1., side + .45*(grain(vWorld.xz*.19)-.5));
-    vec3 tone = vec3(.95 + .1*patches) * (1. - .05*tracks) * (1. + .2*(fine-.5)*near);
+    float aggregate = grain(vWorld.xz*1.86);
+    vec3 tone = vec3(.94 + .12*patches + .16*(aggregate-.5)*near) * (1. - .05*tracks) * (1. + .2*(fine-.5)*near);
     tone *= 1. - .25*crack*(1.-smoothstep(20.,55.,length(vViewPosition)));
-    tone = mix(tone, vec3(1.2,1.06,.84), dust*.55);
+    tone = mix(tone, vec3(1.42,1.22,.92), dust*.68);
     normal = bump(normal, -vViewPosition, (fine*.004 - crack*.006)*near);
+  `,
+  cobbles: near + `
+    float polish = fbm(vWorld.xz*.052);
+    float height = smoothstep(.11,.38,diffuseColor.g);
+    float dirt = smoothstep(.74, 1., abs(vMapUv.x-.5)*2. + .29*(polish-.5));
+    vec3 tone = mix(vec3(.82+.34*polish), vec3(1.38,1.12,.78), dirt);
+    normal = bump(normal, -vViewPosition, (height*.018 + grain(vWorld.xz)*.003)*near*transition);
+  `,
+  gravel: near + `
+    float chalk = fbm(vWorld.xz*.024);
+    float grit = grain(vWorld.xz*.69);
+    float rut = abs(fract(4.*vMapUv.x + .21*(chalk-.5))-.5);
+    float edgeDust = smoothstep(.79,1.,abs(vMapUv.x-.5)*2. + .3*(chalk-.5));
+    vec3 tone = vec3(.86+.31*chalk+.27*(grit-.5)*near+.13*rut);
+    float stones = smoothstep(.60, .82, grain(vWorld.xz*.19) + .17*(chalk-.5));
+    tone *= 1. - stones * (.12 + edgeDust * .22);
+    tone *= mix(vec3(1.),vec3(.78,.68,.54),edgeDust);
+    normal = bump(normal,-vViewPosition,(grit*.008 + rut*.013 + diffuseColor.r*.005)*near*transition);
   `,
   nature: near + `
     vec3 wn = inverseTransformDirection(normal, viewMatrix);
@@ -54,10 +73,10 @@ export const surface = {
     float green = smoothstep(.0,.035, diffuseColor.g - diffuseColor.r);
     float rock = (1.-green) * (1.-smoothstep(.55,.92, wn.y));
     float strata = sin(vWorld.y*1.9 + 5.*big + 2.*mid);
-    vec3 tone = vec3(.8 + .24*mid + .16*big) * (1. + .34*(fine-.5));
+    vec3 tone = vec3(.86 + .21*mid + .11*big) * (1. + .19*(fine-.5));
     tone *= 1. + rock*(.13*strata - .03);
     // Herbe : alternance de vert frais et de zones sèches.
-    tone *= mix(vec3(1.), mix(vec3(.9,1.02,.9), vec3(1.14,1.05,.82), smoothstep(.42,.62,big)), green);
+    tone *= mix(vec3(1.), mix(vec3(.76,.94,.98), vec3(1.32,1.08,.82), smoothstep(.42,.62,big)), green);
     normal = bump(normal, -vViewPosition, (mid*.16*rock + fine*.035)*near);
   `,
   stone: near + `
@@ -78,7 +97,7 @@ export const surface = {
 export const aerial = `
   #ifdef USE_FOG
     float low = clamp(1. - (vWorld.y - cameraPosition.y)*.011, .72, 1.18);
-    float depth = fogDensity * vFogDepth * low;
+    float depth = fogDensity * vFogDepth * low * (1. + .2*smoothstep(42.,230.,vFogDepth));
     vec3 amount = 1. - exp(-depth*depth*vec3(.86,1.,1.24));
     vec3 ray = normalize(vWorld - cameraPosition);
     float toSun = pow(max(dot(ray, uSun),0.), 6.) * (1.-uNight) * (1.-uOvercast*.85);

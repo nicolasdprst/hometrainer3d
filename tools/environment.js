@@ -2,6 +2,7 @@
 import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 
 const selection = [
+  'nature_pack/Plant_1', 'crops_pack/Orange_4',
   'nature_pack/CommonTree_4', 'nature_pack/PalmTree_3', 'nature_pack/Bush_2',
   'medieval_village_pack/Stable', 'medieval_village_pack/House_1', 'medieval_village_pack/Well',
   'modular_men/Farmer', 'modular_women/Casual',

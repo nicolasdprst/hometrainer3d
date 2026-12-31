@@ -206,3 +206,11 @@ test('IA du peloton · prise de roue, relais, attaque et explosion', () => {
   assert.equal(bot.tactic, 'blown')
   assert.ok(bot.watts < bot.personalPace * 0.7)
 })
+
+test('une durée invalide ne corrompt pas le prochain pas de simulation', () => {
+  const ride = new Ride(circuits[0], { ...options, count: 0 }, new DemoSource())
+  ride.advance(TICK / 2)
+  for (const dt of [-1, NaN, undefined]) ride.advance(dt)
+  ride.advance(TICK / 2)
+  assert.equal(ride.time, TICK)
+})

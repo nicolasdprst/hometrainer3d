@@ -19,6 +19,7 @@ const sources = {
   speed: ['csc', 'power', 'ftms'],
   heartRate: ['hr', 'ftms'], resistance: ['ftms'], calories: ['ftms'],
 }
+const sourceEntries = Object.entries(sources)
 const maxima = { power: 5000, cadence: 250, speed: 160, heartRate: 250, resistance: 32767, calories: 65534 }
 const services = channels.map(([, service]) => service)
 const FRESHNESS = 5000
@@ -271,7 +272,7 @@ export class BluetoothHub extends EventTarget {
     const result = {}
     // Priorité aux capteurs dédiés. On ne remplace que les mesures absentes
     // ou périmées, indépendamment pour chaque champ.
-    for (const [field, profiles] of Object.entries(sources)) {
+    for (const [field, profiles] of sourceEntries) {
       if (field !== 'resistance' && field !== 'calories') result[field] = null
       for (const profile of profiles) {
         for (const device of connected) {

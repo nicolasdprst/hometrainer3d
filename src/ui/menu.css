@@ -189,3 +189,40 @@ figcaption { font: 700 1.3rem var(--display); padding: 1rem var(--gutter); backg
 @media (max-width: 760px) {
   .wardrobe { flex: none; height: clamp(340px, 55dvh, 520px); }
 }
+
+/* Sur les écrans bas, seule la liste défile pour garder le départ accessible. */
+@media (min-width: 761px) {
+  #menu[data-stage="2"] main { min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .training { min-width: 0; max-height: 100%; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
+}
+
+.detours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: .35rem;
+  padding: .35rem .65rem .65rem;
+  background: var(--pine);
+  font-size: .88rem;
+}
+.detours button {
+  min-height: 44px;
+  border: var(--outline);
+  border-radius: 5px;
+  text-align: left;
+  padding: .28rem .6rem;
+}
+.detours small { display: block; color: var(--muted); }
+.detours [aria-pressed=true] { border-color: var(--apricot); color: var(--apricot); }
+.detours [aria-pressed=true]::before { content: '✓'; float: right; }
+.detours [data-detour]:not([data-detour="0"]) { display: block; position: relative; }
+.detours [aria-pressed=true]:not([data-detour="0"])::before { position: absolute; right: .6rem; }
+.detours small i {
+  display: inline-block;
+  vertical-align: middle;
+  width: .8em;
+  height: .8em;
+  border: 1px solid #fff9;
+  border-radius: 50%;
+  margin-right: .4em;
+}

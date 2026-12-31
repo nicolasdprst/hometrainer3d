@@ -37,11 +37,33 @@ test('Corniche · modèles proches, LOD, budgets, tour suivant et libération', 
     const farm = world.sectors.get(7)
     const stable = farm.getObjectByName('medieval_village_pack/Stable')
     const far = stable.geometry
+    if (!far.attributes.uv || !stable.material.isMeshStandardMaterial) throw Error('UV ou matériau PBR perdu')
     const cows = [...assets.actors.active].filter(a => a.root.name === 'animals_pack/Cow')
     const head = cows[0].root.getObjectByName('Head')
     const pose = head.quaternion.clone()
     engine.draw(.3)
     const movement = pose.angleTo(head.quaternion)
+    // Franchir une frontière de secteur sans bouger la caméra ni le soleil.
+    // Une bande sombre apparaissait sur la chaussée à cet endroit.
+    const snapshot = () => {
+      engine.gl.render(engine.scene, engine.camera)
+      const gl = engine.gl.getContext()
+      const { drawingBufferWidth: w, drawingBufferHeight: h } = gl
+      const pixels = new Uint8Array(w * h * 4)
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      return pixels
+    }
+    await at(362)
+    engine.draw(0)
+    const a = snapshot()
+    world.update(364.1, 0)
+    await assets.ready()
+    const b = snapshot()
+    let changed = 0
+    for (let i = 1; i < a.length; i += 4) {
+      if (Math.abs(a[i] - b[i]) > 12) changed++
+    }
+    if (changed > a.length / 4 * .0008) throw Error('Transition de secteur visible (' + changed + ' pixels)')
     await at(366)
     const close = stable.geometry
     await at(353)
@@ -60,6 +82,10 @@ test('Corniche · modèles proches, LOD, budgets, tour suivant et libération', 
     engine.draw(.1)
     const light = { ...engine.gl.info.render }
     const actors = assets.actors.active.size
+    for (let n = 0; n < 120; n++) engine.adaptResolution(.04)
+    const reduced = engine.resolution
+    for (let n = 0; n < 240; n++) engine.adaptResolution(.016)
+    if (reduced >= 1 || engine.resolution !== 1) throw Error('Résolution adaptative bloquée')
     engine.end()
     const released = { ...engine.gl.info.memory }
     engine.dispose()
@@ -104,7 +130,7 @@ test('sans manifeste, la Corniche conserve son décor procédural', async ({ pag
 })
 
 test('PWA · les GLB du décor entrent dans le cache à la demande', async ({ page, context }) => {
-  await page.goto('http://127.0.0.1:5188/')
+  await page.goto(`http://127.0.0.1:${process.env.VELOSIM_PREVIEW_PORT || 5188}/`)
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
   const path = await page.evaluate(async () => {
     const names = await caches.keys()

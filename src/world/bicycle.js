@@ -1,12 +1,12 @@
 import { add, lerp, tint, up } from './geometry.js'
 import { cockpit } from './cockpit.js'
 import { TAU } from '../math.js'
-import { WHEEL_RADIUS } from '../simulation/ride.js'
+import { FRONT_AXLE, REAR_AXLE, WHEEL_RADIUS } from '../simulation/ride.js'
 
 export const BB = [0, 0.286, 0.073]
 export const CRANK = 0.171
-export const REAR = [0, WHEEL_RADIUS, 0.49]
-export const FRONT = [0, WHEEL_RADIUS, -0.535]
+export const REAR = [0, WHEEL_RADIUS, REAR_AXLE]
+export const FRONT = [0, WHEEL_RADIUS, -FRONT_AXLE]
 export { GRIP } from './cockpit.js'
 export const SIGNS = [-1, 1]
 

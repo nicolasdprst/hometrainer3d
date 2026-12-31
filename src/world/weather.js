@@ -70,6 +70,14 @@ export function applyWeather(atmosphere, sky) {
   color(ambient.color, 'ambient').lerp(palette(0xd4e5f7), cover * .58 * (1 - night))
   color(ambient.groundColor, 'ground')
   ambient.intensity = scalar('indirect') * bounce * (forest ? 1.11 : 1)
+  if (biome === 'riviera') {
+    const clear = day * (1 - cover)
+    sun.color.lerp(palette(0xffe6c6), .28 * clear)
+    sun.intensity *= 1 + .11 * clear
+    ambient.color.lerp(palette(0xc5deff), .42 * clear)
+    ambient.groundColor.lerp(palette(0xd0ab83), .38 * clear)
+    ambient.intensity *= 1 + .1 * clear
+  }
   // Trajectoire continue au passage de minuit. Les astres rasent
   // l'horizon matin et soir, les ombres s'allongent progressivement.
   const azimuth = TAU * (hour - 18.5) / 24 - .34
@@ -84,6 +92,7 @@ export function applyWeather(atmosphere, sky) {
   fog.copy(palette(0xd6e0e6)).lerp(palette(0xc7d6e5), snow)
     .lerp(palette(0x8c9fad), rain).lerp(palette(0x2a3956), night)
   color(scene.fog.color, 'fog')
+  if (biome === 'riviera') scene.fog.color.lerp(palette(0xacc9dc), .37 * day)
   if (forest) scene.fog.color.lerp(palette(0xf3dbb6), day)
   scene.fog.color.lerp(fog, Math.max(haze * .91, cover))
   scene.fog.density = Math.max(density, (forest ? .008 : .0043) * (high ? 1 : 1.41))

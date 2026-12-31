@@ -1,9 +1,11 @@
-import { circuits } from '../simulation/circuits.js'
+import { circuits, rivieraRoute } from '../simulation/circuits.js'
 import { buildSector } from './sector.js'
 
 // Transférer les tableaux typés, sans recopier les sommets sur le fil principal.
-self.onmessage = ({ data: { id, index, span, high } }) => {
-  const route = circuits.find(route => route.id === id)
+let variant
+self.onmessage = ({ data: { id, mask, index, span, high } }) => {
+  if (mask !== undefined && variant?.mask !== mask) variant = rivieraRoute(mask)
+  const route = mask !== undefined ? variant : circuits.find(route => route.id === id)
   const placements = []
   const meshes = buildSector(route, index, span, high, placements)
   const parts = {}

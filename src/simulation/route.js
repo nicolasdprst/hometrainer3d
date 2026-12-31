@@ -3,12 +3,13 @@ import { mix, mod } from '../math.js'
 // Spline cubique fermée, points de contrôle [est, sud, altitude] en mètres.
 // Les tangentes sont pondérées par la longueur des cordes pour éviter les
 // rebroussements aux raccords entre les virages et les longues lignes droites.
-function sampleSpline(points, scale) {
+function sampleSpline(points, scale, knots) {
   const count = points.length
   const samples = []
   const at = i => points[mod(i, count)]
   const chord = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
   for (let i = 0; i < count; i++) {
+    knots.push(samples.length)
     const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2)
     const length = chord(b, c)
     const k0 = length / (chord(a, b) + length)
@@ -31,7 +32,8 @@ function sampleSpline(points, scale) {
 }
 
 export function createRoute({ anchors, scale = 1, ...info }) {
-  const raw = sampleSpline(anchors, scale)
+  const knots = []
+  const raw = sampleSpline(anchors, scale, knots)
   const length = raw.at(-1).s
   const count = Math.ceil(length)
   const step = length / count
@@ -65,7 +67,9 @@ export function createRoute({ anchors, scale = 1, ...info }) {
   function at(distance, lateral = 0, out = {}) {
     const u = mod(distance, length) / step
     const index = Math.floor(u)
-    const a = sample(index), b = sample(index + 1)
+    // u est déjà dans la boucle, sauf arrondi éventuel au dernier point.
+    const i = index === count ? 0 : index
+    const a = path[i], b = path[i + 1 === count ? 0 : i + 1]
     const t = u - index
     out.dx = mix(a.dx, b.dx, t)
     out.dz = mix(a.dz, b.dz, t)
@@ -77,5 +81,5 @@ export function createRoute({ anchors, scale = 1, ...info }) {
     return out
   }
 
-  return { ...info, length, gain, highest, lowest, path, at }
+  return { ...info, anchorDistances: knots.map(i => raw[i].s), length, gain, highest, lowest, path, at }
 }

@@ -5,7 +5,7 @@ import './ui/journal.css'
 import { Library } from './sessions/library.js'
 import { Journal } from './ui/journal.js'
 import { accountDialog } from './ui/account.js'
-import { circuits } from './simulation/circuits.js'
+import { circuits, rivieraRoute } from './simulation/circuits.js'
 import { workoutById } from './simulation/workouts.js'
 import { DemoSource, Ride } from './simulation/ride.js'
 import { Soundscape } from './world/soundscape.js'
@@ -137,12 +137,12 @@ async function start() {
   loading.hidden = false
   exitOnFinish = !inFullscreen()
   if (exitOnFinish) void fullScreen(true)
-  const route = circuits.find(c => c.id === options.circuit) ?? circuits[0]
+  const route = options.circuit === 'riviera' ? rivieraRoute(options.detours) : circuits.find(c => c.id === options.circuit) ?? circuits[0]
   try {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     const { RideRenderer } = await import('./world/renderer.js')
     renderer ??= new RideRenderer(canvas, options.quality)
-    ride = new Ride(route, { ...options, profile, workout: workoutById(options.workout), autoPopulation: true }, options.demo ? new DemoSource(200, () => hub.read().heartRate) : new SensorSource(hub, options))
+    ride = new Ride(route, { ...options, profile, workout: menu.step === 2 ? workoutById(options.workout) : null, autoPopulation: true }, options.demo ? new DemoSource(200, () => hub.links.size ? hub.read().heartRate : null) : new SensorSource(hub, options))
     view.hidden = false
     menu.el.hidden = true
     renderer.start(ride)
@@ -236,7 +236,6 @@ document.addEventListener('keydown', e => {
   if (!ride.paused && e.key.toLowerCase() === 'c') handle('camera')
 })
 
-hub.addEventListener('change', () => menu.refreshSensors())
 window.addEventListener('pagehide', () => hub.neutral())
 
 if (import.meta.env.PROD && import.meta.env.MODE !== 'portable' && 'serviceWorker' in navigator) {

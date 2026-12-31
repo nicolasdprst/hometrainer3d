@@ -238,3 +238,34 @@
 .conditions-line > span + span { padding-left: .55em; border-left: 1px solid #ffffff47; }
 .conditions-line .icon { width: 1.33em; height: 1.33em; color: var(--apricot); }
 @media (max-height: 435px) { .conditions-line { font-size: .8em; } }
+
+.wheel-guide {
+  top: calc(var(--top) + 3.55em);
+  left: 50%; transform: translateX(-50%);
+  display: grid; grid-template-columns: 1fr 2.15fr 1fr; align-items: center;
+  width: min(25em, 44vw); padding: .36em .4em;
+  color: var(--ivory); text-align: center;
+  background: rgb(23 43 41 / 93%);
+}
+.wheel-guide span { display: block; color: var(--sage); font-size: .79em; font-weight: 650; }
+.wheel-guide strong { display: block; font-size: 1.32em; margin-top: .24em; white-space: nowrap; color: var(--apricot); }
+.wheel-guide [data-value="shelter"] { color: #62e2af; }
+.wheel-guide svg { display: block; width: 100%; }
+.wheel-guide text { font: 700 16px var(--numbers); }
+.wheel-guide .my-bike { color: var(--apricot); }
+@media (prefers-reduced-motion: no-preference) {
+  .wheel-guide g.my-bike, .wheel-guide g.lead-bike { transition: transform .1s linear; }
+}
+#hud:has(.workout-banner:not([hidden]), .race-message:not([hidden])) .wheel-guide { display: none; }
+@media (max-width: 770px), (max-height: 535px) {
+  .wheel-guide { top: calc(var(--top) + 3.25em); }
+}
+@media (max-width: 620px), (max-width: 720px) and (orientation: portrait) {
+  #hud:has(.wheel-guide:not([hidden])) .trip {
+    top: var(--top); left: 50%; right: auto; transform: translateX(-50%);
+    flex-direction: row; gap: 0; font-size: min(1em, 3.35vw);
+  }
+  .wheel-guide { width: min(25em, 95vw); }
+  #hud:has(.wheel-guide:not([hidden])) :is(.ride-stack, .right-stack) { top: calc(var(--top) + 8.8em); }
+  #hud:has(.wheel-guide:not([hidden])) .ride-stack { max-height: calc(100% - var(--top) - var(--bottom) - 154px - 8.8em); }
+}

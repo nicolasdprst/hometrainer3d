@@ -1,16 +1,18 @@
-import { clamp, mix, TAU } from '../math.js'
+import { clamp, mix, TAU, randomSeed } from '../math.js'
+import { inlandSector } from './inland.js'
 import { point, tint } from './geometry.js'
 import { chevron, parapet, rail, reflector } from './road.js'
-import { farmPlot, plantRiviera } from './riviera.js'
-import { inParking, keepClear } from './crowd.js'
-import { boulder, cypress, grasses, pick, shrub, stonePine } from './vegetation.js'
+import { biome, pennants, terrace, promenade } from './biome.js'
+import { farmPlot, plantRiviera, surface } from './riviera.js'
+import { keepClear } from './crowd.js'
+import { boulder, clump, cypress, grasses, pick, shrub, stonePine } from './vegetation.js'
 import { belvedere, house, lampPost, lighthouse, palmTree, pier, romanArch, sailboat, watchtower } from './architecture.js'
 
 const limestone = [0xc79f76, 0xd4ae89, 0xb69b87, 0xe9c69e, 0xd4b795]
-const meadow = [0x9ea148, 0xb6ac52, 0xbabc6b, 0x7d8f39]
+const meadow = [0x999958, 0xb4a970, 0xb8ab6e, 0x859058]
 const rock = [0x857a71, 0xb9a892, 0xd4ba9e, 0x9a8673]
-const fields = [0x88934b, 0x8fa651, 0xcaa651]
-const olive = [0x486736, 0x768944, 0x6a8245, 0x928e48]
+const fields = [0x87945d, 0x849b62, 0xc5a153]
+const olive = [0x687d53, 0x7a885b, 0x788352, 0x979660]
 
 function relief(route, s) {
   const phase = TAU * s / route.length
@@ -30,13 +32,17 @@ function edge(route, s) {
     point(p, -6.8 - 13 * spread, -0.68 * p.y + rough), point(p, -10.2 - 17 * spread, -p.y + 0.53),
     point(p, -12.4 - 20 * spread, -p.y - 0.54),
   ]
+  // Raccorder les terrasses basses sans former de bourrelet entre les
+  // maisons. Cette enveloppe est aussi utilisée par coastGround.
+  const rockFace = clamp((cliff - .45) / .31, 0, 1)
+  const ridge = Math.sin(phase * 108) * 2.4 + Math.sin(phase * 239) * 1.1
   const right = [
     point(p, 4.46, -0.07), point(p, 5.78, cliff * (0.28 + 0.17 * rough)),
-    point(p, 9.5, 3.65 * cliff + rough * 0.7),
-    point(p, 15, 8.07 * cliff + rough * 1.3),
+    point(p, 9.5, mix(.31, 3.65 * cliff + rough * .45, rockFace)),
+    point(p, 15, mix(.58, 8.07 * cliff + rough * .86, rockFace)),
     point(p, 27, 12.7 * cliff + Math.sin(phase * 67) * 2.67),
-    point(p, 52, cliff * 20.6 + Math.cos(phase * 44) * 5.9),
-    point(p, 97, 16 + 34 * cliff + Math.sin(phase * 31) * 9.1),
+    point(p, 52, cliff * 20.6 + Math.cos(phase * 44) * 5.9 + ridge * .44),
+    point(p, 97, 11 + 29 * cliff + Math.sin(phase * 31) * 9.1 + ridge),
     point(p, 179, 28 + Math.sin(phase * 47) * 12),
   ]
   return { left, right, cliff }
@@ -52,13 +58,19 @@ export function coastGround(route, s, side, w) {
   return mix(points[i][1], points[i + 1][1], clamp((w - a) / (b - a), 0, 1)) - p.y
 }
 
-export function coastSector({ route, from, to, index, rand, nature, solid, stone, high, placements }) {
+export function coastSector(context) {
+  const { route, from, to, index, rand, nature, solid, stone, high, placements } = context
+  const branch = route.branchAt?.((from + to) / 2)
+  if (branch) return inlandSector(context, branch, edge)
   const count = 16
   const step = (to - from) / count
   const mid = (from + to) / 2
   const { cliff, inlet } = relief(route, mid)
   const farm = farmPlot(route, from, to, cliff)
-  const village = !farm && (cliff < 0.47 || index % 7 === 1)
+  const zone = biome(route, mid, cliff, inlet)
+  const village = !farm && zone.village > .35 && zone.sport < .5
+  const grove = randomSeed(index * 24317 + 435)
+  if (zone.sport > .8 && index % 2 === 0) pennants(solid, route, mid, index)
   const density = Math.sin(mid / 91) + Math.cos(mid / 37)
   const clearing = !village && !farm && density < -.85 && cliff < .72 && index % 2 === 0 &&
     !keepClear(route, mid) && Math.abs(route.at(mid).curve) <= .01 && index % 23 !== 9
@@ -76,6 +88,12 @@ export function coastSector({ route, from, to, index, rand, nature, solid, stone
       next.right[2][1] = y + .22
       if (farm) next.right[3][1] = y + .58
     }
+    if (i < count && village) {
+      const y = route.at(s).y
+      next.right[1][1] = y + .08
+      next.right[2][1] = y + .32
+      next.right[3][1] = y + .44
+    }
     rows.push(next.right)
     for (let j = 0; j < next.left.length - 1; j++) {
       const col = pick(j === 0 ? meadow : j === 3 ? limestone : [0xbbada2, 0xbfb1a5, 0xc0ad98], rand)
@@ -84,7 +102,8 @@ export function coastSector({ route, from, to, index, rand, nature, solid, stone
     for (let j = 0; j < next.right.length - 1; j++) {
       const field = farm && i > 1 && i < count && (j === 1 || j === 2)
       const palette = j === 0 ? meadow : j >= 4 ? [0x67864d, 0x658449, 0x64804e] : cliff > .54 ? limestone : olive
-      const col = field ? fields[index % 3] : pick(palette, rand)
+      const col = field ? fields[index % 3] : village && j < 3 ? 0xcab28e
+        : clearing && j < 3 ? 0x889356 : pick(palette, rand)
       nature.quad(previous.right[j], next.right[j], next.right[j + 1], previous.right[j + 1],
         tint(col, 0.91), tint(col, 1.11))
     }
@@ -108,7 +127,7 @@ export function coastSector({ route, from, to, index, rand, nature, solid, stone
         i % 4 === 1 || rand() < 0.43, high)
     }
     const open = clearing && i >= 6 && i <= 11
-    if (rand() > 0.13 && !busy && !farm && !open) {
+    if (rand() > 0.44 && !busy && !farm && !village && !open) {
       const width = 0.68 + rand() * 1.65
       boulder(nature, rand, point(a, 5.03 + width * 1.58, 0.17), width, pick(limestone, rand), cliff + 0.33)
     }
@@ -118,7 +137,7 @@ export function coastSector({ route, from, to, index, rand, nature, solid, stone
         pick(limestone, rand), 0.72 + 1.07 * rand())
     }
     const distance = 4.93 + 1.5 * rand()
-    if (!busy && !open && (!farm || i % 4 === 0)) {
+    if (!busy && !open && !farm && !village && grove() < .72) {
       shrub(nature, rand, point(a, distance, (distance - 4.83) * 0.24),
         0.37 + rand() * 0.82, rand() > 0.64, high)
     }
@@ -133,35 +152,59 @@ export function coastSector({ route, from, to, index, rand, nature, solid, stone
     }
   }
 
-  plantRiviera({ route, from, to, index, high, placements, rows, farm, village, cliff, inlet, solid, density, clearing })
-  for (let i = 0; i < (high ? 10 : 7); i++) {
-    const s = mix(from, to, rand())
-    const p = route.at(s)
-    const { cliff: slope } = relief(route, s)
-    const offset = 27 + rand() * 18
-    const y = ((offset - 15) * .4 + 7) * slope
-    const place = point(p, offset, y - 1.85)
-    if (rand() < 0.42) stonePine(nature, rand, place, 5 + rand() * 9.77, false)
-    else cypress(nature, rand, place, 7 + rand() * 8.31)
+  if (farm) terrace({ route, from, step, rows, index, stone, solid, nature, high })
+  plantRiviera({ zone, route, from, to, index, high, placements, rows, farm, village, cliff, solid, density, clearing })
+  // Lisières en bouquets. Les pieds suivent les mêmes triangles que le terrain.
+  const groups = 2 + Math.round(3 * zone.forest)
+  for (let i = 0; i < groups; i++) {
+    const center = 1.8 + grove() * 12.4
+    const width = .18 + .62 * grove()
+    const pine = grove() < .38 + .4 * zone.forest
+    for (let j = 0; j < (high ? 3 : 2); j++) {
+      const row = center + (j - 1) * 1.46
+      const root = surface(rows, row, 4, width + .28 * (grove() - .5))
+      const size = 6 + grove() * 8
+      if (pine && j !== 1) stonePine(nature, grove, root, size, false)
+      else cypress(nature, grove, root, size)
+    }
+  }
+  // Canopée éloignée, sans détail de tronc ni mise à jour par arbre.
+  const horizon = randomSeed(index * 139 + 757)
+  for (let i = 0; i < 2; i++) {
+    const start = 2 + i * 7 + horizon()
+    for (let j = 0; j < (high ? 7 : 4); j++) {
+      const row = start + j * .88
+      const root = surface(rows, row, 5, .15 + .72 * horizon())
+      const radius = 3 + horizon() * 5
+      clump(nature, horizon, root, radius, radius * .84, radius,
+        pick([0x405e4e, 0x546f50, 0x607a55, 0x3f644a], horizon), 5)
+    }
+  }
+  if (clearing) {
+    for (const row of [6.8, 9.4]) shrub(nature, grove, surface(rows, row, 1, .83), 1.07, true, high)
   }
   if (village) {
     for (let i = 0; i < 3; i++) {
-      const p = route.at(mix(from, to, (i + 0.5) / 3))
-      const offset = i === 1 ? 17 : 10.77
-      house(solid, rand, p, offset, (offset - 5) * 0.76 * cliff + 0.46)
-      cypress(nature, rand, point(p, 7.72, 0.75 * cliff, 6), 6.7 + rand() * 4.64)
-      if (i !== 1) lampPost(solid, p, -1, 4.7, -0.05)
-      if (high && i === 1) palmTree(nature, rand, point(p, -5.1, -0.25, 3), 6.4 + rand() * 2.2)
+      const p = route.at(mix(from, to, (i + .5) / 3))
+      const offset = i === 1 ? 13.7 : 11.6
+      house(solid, rand, p, offset, .55)
+      if (i !== 1) promenade(solid, nature, grove, p, offset, .55)
+      for (const side of [-1, 1]) {
+        shrub(nature, grove, point(p, 7.55, .17, side * 4.1), .87, true, high)
+      }
+      cypress(nature, rand, point(p, 8.15, .16, 6), 6.7 + rand() * 3.64)
+      if (i !== 1) lampPost(solid, p, -1, 4.7, -.05)
+      if (high && i === 1 && inlet > .3) palmTree(nature, rand, point(p, -5.3, -.25, 3), 6.4 + rand() * 2.2)
     }
+    pennants(solid, route, mid, index)
   }
-  const n = farm ? 0 : village || clearing ? 2 : 4
+  const n = farm || village || clearing ? 0 : 1 + Math.round(3 * zone.forest)
   for (let i = 0; i < n; i++) {
-    const p = route.at(mix(from, to, (i + 0.31 + rand() * 0.39) / n))
-    const dist = 5.78 + 2.94 * rand()
-    const foot = point(p, dist, Math.max(0, dist - 6.1) * 0.6 * cliff)
-    if (inParking(route, mix(from, to, (i + 0.5) / n))) continue
-    if (rand() > 0.3 || i === 0) stonePine(nature, rand, foot, 6.21 + rand() * 4.81, high)
-    else cypress(nature, rand, foot, 5.39 + rand() * 5.24)
+    const row = (i + .14 + grove() * .72) * 16 / n
+    if (keepClear(route, from + row * step)) continue
+    const foot = surface(rows, row, 1, .16 + .6 * grove())
+    if (grove() > .36) stonePine(nature, grove, foot, 6.21 + grove() * 5.81, high)
+    else cypress(nature, grove, foot, 5.39 + grove() * 5.24)
   }
 
   if (index % 13 === 0 || index % 13 === 8) {
@@ -169,8 +212,8 @@ export function coastSector({ route, from, to, index, rand, nature, solid, stone
     stonePine(nature, rand, point(p, -5.08, -0.56), 9.91, high)
     shrub(nature, rand, point(p, -4.98, -0.37), 1.27, true, high)
   }
-  if (inlet > 0.5) {
-    for (let i = 0; i < 4; i++) {
+  if (zone.shore > .75 && !keepClear(route, mid)) {
+    for (let i = 0; i < 2; i++) {
       const p = route.at(mix(from, to, rand()))
       const place = point(p, -5.9 - 3.6 * rand(), -0.6)
       stonePine(nature, rand, place, 5.3 + rand() * 4.9, high)

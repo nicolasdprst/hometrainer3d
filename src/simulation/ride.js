@@ -1,10 +1,13 @@
 import { Recorder } from '../sessions/recorder.js'
 import { climateAt } from './climate.js'
-import { advancePack, botSpecs, preparePack } from './peloton.js'
+import { advancePack, botSpecs, prepareRider } from './peloton.js'
 import { damp, mod, TAU } from '../math.js'
 
 export const TICK = 1 / 60
 export const WHEEL_RADIUS = 0.342
+export const FRONT_AXLE = .535
+export const REAR_AXLE = .49
+export const BIKE_LENGTH = FRONT_AXLE + REAR_AXLE + 2 * WHEEL_RADIUS
 
 export function riderAt(route, mass, distance, lane) {
   return {
@@ -44,17 +47,18 @@ export class Ride {
     this.workout = options.workout ?? null
     this.source = source
     this.recorder = new Recorder(options.profile, source instanceof DemoSource)
-    this.rider = riderAt(route, options.body + options.bike, 0, 0.9)
+    this.rider = prepareRider(riderAt(route, options.body + options.bike, 0, 0.9), 0)
     this.rider.body = options.body
-    this.bots = botSpecs(options, route.length).map(spec => Object.assign(
-      riderAt(route, spec.mass, spec.distance, spec.lane), spec,
-    ))
+    this.bots = botSpecs(options, route.length).map(spec => prepareRider({
+      ...riderAt(route, spec.mass, spec.distance, spec.lane), ...spec,
+    }, spec.index + 1))
     this.pack = [this.rider, ...this.bots]
     for (const bot of this.bots) {
       // Les autres coureurs sont déjà en mouvement à notre départ.
       bot.speed = 9.1 * (bot.personalPace / 190) ** .34 / (1 + Math.max(-.37, bot.road.grade * .145))
     }
-    preparePack(this.pack)
+    this.pack.ordered = this.pack.slice()
+    this.pack.wind = options.wind ?? route.wind
     this.time = 0
     this.workoutTime = 0
     this.gain = 0
@@ -77,7 +81,7 @@ export class Ride {
   }
 
   advance(seconds) {
-    if (this.paused) return
+    if (this.paused || !Number.isFinite(seconds) || seconds <= 0) return
     // Compter les pas entiers une fois. La marge de 10⁻⁹ pas absorbe
     // les erreurs d'arrondi des fréquences non multiples de 60 Hz.
     const accumulated = this.remainder + seconds
@@ -87,6 +91,8 @@ export class Ride {
   }
 
   step(dt) {
+    const debug = this.pack.debug
+    const begin = debug ? performance.now() : 0
     const rider = this.rider
     const height = rider.road.y
     this.metrics = this.source.read(dt, this)
@@ -110,6 +116,7 @@ export class Ride {
       this.cadenceTime += dt
     }
     this.recorder.update(this, dt)
+    if (debug) { debug.ms += performance.now() - begin; debug.steps++ }
   }
 
   summary() {
