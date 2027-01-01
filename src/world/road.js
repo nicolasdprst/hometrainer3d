@@ -10,9 +10,9 @@ function asphalt() {
   const rand = randomSeed(3286)
   return paintedTexture(768, 1536, (ctx, w, h) => {
     const grad = ctx.createLinearGradient(0, 0, w, 0)
-    for (const [x, c] of [[0, '#9d9990'], [0.057, '#82818a'], [0.12, '#717480'],
-      [0.245, '#7b7f88'], [0.375, '#707580'], [0.5, '#83838a'], [0.625, '#767883'],
-      [0.75, '#818089'], [0.87, '#767780'], [0.963, '#88868b'], [1, '#a29987']]) grad.addColorStop(x, c)
+    for (const [x, c] of [[0, '#9d9990'], [0.057, '#82818a'], [0.12, '#6d7481'],
+      [0.245, '#787d87'], [0.375, '#707580'], [0.5, '#7f8088'], [0.625, '#717782'],
+      [0.75, '#7a7d86'], [0.87, '#707580'], [0.963, '#88868b'], [1, '#a29987']]) grad.addColorStop(x, c)
     ctx.fillStyle = grad
     ctx.fillRect(0, 0, w, h)
     for (let i = 0; i < 1800; i++) {
@@ -23,7 +23,7 @@ function asphalt() {
     for (let i = 0; i < 32; i++) {
       let x = rand() * w, y = rand() * h
       const angle = rand() * TAU
-      ctx.strokeStyle = '#28253638'
+      ctx.strokeStyle = '#292a3c19'
       ctx.lineWidth = 0.5 + rand() * 0.8
       ctx.beginPath()
       ctx.moveTo(x, y)
@@ -45,14 +45,14 @@ function asphalt() {
       ctx.fillStyle = i % 2 ? '#f5dab841' : '#37354252'
       ctx.fillRect(i % 3 ? x : w - x, rand() * h, 1 + 3 * rand(), 1 + 4 * rand())
     }
-    grit(ctx, w, h, rand, 24)
+    grit(ctx, w, h, rand, 10)
   })
 }
 
 function grit(ctx, w, h, rand, strength) {
   const data = ctx.getImageData(0, 0, w, h)
   for (let i = 0; i < data.data.length; i += 4) {
-    const diff = (rand() + rand() + rand() - 1.5) * strength - (rand() < 0.024 ? 48 : 0)
+    const diff = (rand() + rand() + rand() - 1.5) * strength - (rand() < 0.012 ? strength : 0)
     for (let k = 0; k < 3; k++) data.data[i + k] += diff
   }
   ctx.putImageData(data, 0, 0)
@@ -77,7 +77,7 @@ function stone() {
         x += d
       }
     }
-    grit(ctx, w, h, rand, 19)
+    grit(ctx, w, h, rand, 9)
   })
 }
 
@@ -234,6 +234,6 @@ function countryRoad(paved) {
       ctx.fillStyle = rand() > .33 ? '#fffcecce' : '#b59570ad'
       ctx.fillRect(x, y, size * .86, size * .55)
     }
-    grit(ctx, w, h, rand, paved ? 32 : 46)
+    grit(ctx, w, h, rand, paved ? 14 : 23)
   })
 }

@@ -181,6 +181,8 @@ export class Journal {
     this.ftp = ftp
     this.panel = 'overview'
     const version = this.show('detail',
+      (justFinished && data.velosim?.completed
+        ? action('routes','ArrowLeft','Parcours') + action('restart','Play','Relancer') : '') +
       action('history', justFinished ? 'History' : 'ArrowLeft', 'Historique') +
       (data?.time?.length ? action('export', 'Download', 'Exporter TCX') : '') +
       '<span id="delete-slot"></span>' + action('home', 'Home', 'Accueil', 'primary'))
@@ -271,6 +273,11 @@ export class Journal {
       return
     }
     if (journal === 'login') accountDialog(this.library, () => this.history())
+    if (journal === 'routes' || journal === 'restart') {
+      this.close()
+      this.menu.show(1)
+      if (journal === 'restart') this.menu.action('start')
+    }
     if (journal === 'home') this.close()
     if (journal === 'history' || journal === 'refresh') this.history(true)
     if (journal === 'delete') this.confirmDelete()

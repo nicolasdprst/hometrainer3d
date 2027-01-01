@@ -17,6 +17,36 @@ export function loadModels() {
   return cache
 }
 
+// Ajouter du volume dans la pose en T, avant le calcul des plis aux articulations.
+// Les courbes s'annulent aux coudes, genoux et extrémités, sans toucher aux ancrages.
+function sculptBody(positions) {
+  function muscle(t, start, end) {
+    return t > start && t < end ? Math.sin(Math.PI * (t - start) / (end - start)) ** 2 : 0
+  }
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i)
+    const w = Math.abs(x), side = Math.sign(x)
+    if (y < 0) {
+      const quad = muscle(-y, .035, .39)
+      const calf = muscle(-y, .4, .76)
+      const axis = side * (.094 - .128 * y)
+      positions.setX(i, x + (x - axis) * (.085 * quad + .115 * calf))
+      positions.setZ(i, z + (z - .038) * .095 * quad + (z - .09) * .16 * calf)
+    } else if (y > .43 && w > .18) {
+      const shoulder = muscle(w, .18, .32)
+      const biceps = muscle(w, .225, .465)
+      const forearm = muscle(w, .46, .655)
+      const volume = .084 * shoulder + .145 * biceps + .115 * forearm
+      positions.setY(i, y + (y - .54) * volume)
+      positions.setZ(i, z + (z - (.07 - forearm * .027)) * volume)
+    } else if (w < .18) {
+      const chest = muscle(y, .28, .59) * (1 - (w / .18) ** 4)
+      positions.setX(i, x * (1 + .058 * chest))
+      positions.setZ(i, z + (z - .06) * chest * .074)
+    }
+  }
+}
+
 function prepare(human, bike) {
   const g = human.geometry
   // Couper le modèle au col du maillot. La tête et les mitaines sont animées
@@ -29,6 +59,7 @@ function prepare(human, bike) {
     if (y < .625) body.push(a, b, c)
   }
   g.setIndex(body)
+  sculptBody(positions)
   const { _joint, _blend } = g.attributes
   g.setAttribute('skinIndex', _joint)
   _blend.normalized = true
@@ -53,14 +84,14 @@ function prepare(human, bike) {
   bike.geometry.setDrawRange(0, bike.userData.frameIndices)
   for (const source of [human, bike]) {
     const rough = new Float32Array(source.geometry.attributes.position.count)
-    rough.fill(source === bike ? .38 : .78)
+    rough.fill(source === bike ? .40 : .86)
     source.geometry.setAttribute('rough', new Float32BufferAttribute(rough, 1))
     source.material.map.anisotropy = 4
   }
   return (parent, kit) => {
     const colors = {}
     function setKit(next) {
-      for (const key of ['jersey', 'stripe', 'bib', 'shoes']) {
+      for (const key of ['jersey', 'stripe', 'bib', 'shoes', 'skin']) {
         colors[key] ??= { value: new Color() }
         colors[key].value.set(next[key])
       }
@@ -139,20 +170,24 @@ function material(source, parent, colors, human) {
     Object.assign(shader.uniforms, colors)
     shader.vertexShader = 'varying vec3 vRest;\n' + shader.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position;')
-    shader.fragmentShader = 'uniform sampler2D colPrint; varying vec3 vRest; uniform vec3 jersey, stripe, bib, shoes;\n' +
+    shader.fragmentShader = 'uniform sampler2D colPrint; varying vec3 vRest; uniform vec3 jersey, stripe, bib, shoes, skin;\n' +
       shader.fragmentShader.replace('#include <map_fragment>', `
         #include <map_fragment>
         vec3 tex = diffuseColor.rgb;
         float bright = max(tex.r, max(tex.g, tex.b));
         float yellow = smoothstep(.025,.25, min(tex.r,tex.g)-tex.b) * smoothstep(.38,.72,tex.g/max(.001,tex.r));
         float arm = abs(vRest.x);
+        // La texture contient déjà les ombres de peau. Isoler les tons chauds
+        // avant de colorer la tenue afin de garder chaussettes et gants intacts.
+        float flesh = smoothstep(.045,.15,tex.r - tex.g) * (1. - smoothstep(.45,.72,tex.g/max(.001,tex.r)));
+        diffuseColor.rgb = mix(tex, skin * clamp(tex.r / .51, .38, 1.38), flesh);
         if (vRest.y > .4 && arm > .115 && arm < .34) {
           diffuseColor.rgb = (arm>.297 && arm<.322 ? stripe : jersey) * (.58+.52*bright);
         }
         else if (vRest.y < -.843) diffuseColor.rgb = shoes * bright;
         else if (vRest.y > -.31 && abs(vRest.x)<.225) {
           float navy = smoothstep(.01,.05,tex.b-tex.r);
-          diffuseColor.rgb = mix(tex, (vRest.y>.18 ? stripe : bib) * (.55+bright*4.), navy);
+          diffuseColor.rgb = mix(diffuseColor.rgb, (vRest.y>.18 ? stripe : bib) * (.55+bright*4.), navy);
           vec3 printColor = texture2D(colPrint, vec2(.5+vRest.x, (vRest.y-.045)*1.62)).rgb;
           float back = smoothstep(.055,.105,vRest.z) * smoothstep(.115,.155,vRest.y);
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(jersey,printColor,back)*bright, yellow);

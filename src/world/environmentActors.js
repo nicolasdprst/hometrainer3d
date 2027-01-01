@@ -1,4 +1,5 @@
-import { AnimationMixer, Group, Mesh, PlaneGeometry, Quaternion, Vector3 } from 'three'
+import { contactPlane } from './contact.js'
+import { AnimationMixer, Group, Mesh, Quaternion, Vector3 } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 
 // Les deux clips bouclent sur place. Aucun mouvement de racine à ajouter.
@@ -77,7 +78,7 @@ function createActor(template, contact) {
   let shadow, body
   model.traverse(o => { if (o.isSkinnedMesh) body = o })
   if (contact) {
-    shadow = new Mesh(new PlaneGeometry(1, 1), contact)
+    shadow = new Mesh(contactPlane(), contact)
     shadow.rotation.x = -Math.PI / 2
     root.add(shadow)
   }

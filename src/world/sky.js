@@ -1,7 +1,8 @@
+import { mountain, regions } from './palettes.js'
 import {
   BackSide, CanvasTexture, Color, DirectionalLight, FogExp2, HemisphereLight,
   Mesh, PlaneGeometry, RepeatWrapping, ShaderMaterial,
-  SphereGeometry, SRGBColorSpace,
+  SphereGeometry, SRGBColorSpace, Vector3,
 } from 'three'
 import { clamp, mix, randomSeed, TAU } from '../math.js'
 
@@ -39,19 +40,24 @@ function cloudTexture() {
   const puffs = [8, 16, 32].map(k => noiseGrid(13 * k, 6 * k, rand))
   const wisps = [1, 2, 4].map(k => noiseGrid(9 * k, 34 * k, rand))
   const bend = noiseGrid(17, 9, rand)
+  // Les poids sont constants pour les 589 824 texels du bruit partagé.
+  const weights = grids.map((_, i) => .51 ** i)
+  const puffWeights = puffs.map((_, i) => 2 * .56 ** i)
+  const wispWeights = wisps.map((_, i) => .55 ** i)
   const texture = paintedTexture(1536, 384, (ctx, w, h) => {
     const image = ctx.createImageData(w, h)
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const u = x / w, v = y / h
         let n = 0
-        for (let i = 0; i < grids.length; i++) n += grids[i](u, v) * 0.51 ** i
+        for (let i = 0; i < grids.length; i++) n += grids[i](u, v) * weights[i]
         const j = (y * w + x) * 4
         image.data[j] = clamp((n - 0.79) * 1.65, 0, 1) * 255
+        const bent = v + bend(u, v) * .22
         let puff = 0, wisp = 0
         for (let i = 0; i < 3; i++) {
-          puff += Math.abs(puffs[i](u, v) - 0.5) * 2 * 0.56 ** i
-          wisp += wisps[i](u, v + bend(u, v) * 0.22) * 0.55 ** i
+          puff += Math.abs(puffs[i](u, v) - .5) * puffWeights[i]
+          wisp += wisps[i](u, bent) * wispWeights[i]
         }
         image.data[j + 1] = clamp(puff * 0.9, 0, 1) * 255
         image.data[j + 2] = clamp((wisp / 1.85 - 0.48) * 3.2, 0, 1) * 255
@@ -65,101 +71,108 @@ function cloudTexture() {
   return texture
 }
 
-// Silhouette panoramique de quatre chaînes à différentes distances.
-// La subdivision des crêtes et la couleur des versants sont calculées
-// une seule fois à la création du ciel.
+// Quatre chaînes à l'horizon. Les arêtes relient des lignes brisées de
+// densités différentes pour former des pans de roche et des langues de
+// neige. Ces facettes sont peintes une fois, hors de la boucle de rendu.
 function alps() {
   const rand = randomSeed(14992)
   return paintedTexture(4096, 640, (ctx, w, h) => {
-    const bands = [
-      ['#96adc8', '#c4d2e0', '#cbdaec', '#fffdf8'],
-      ['#627e9e', '#abaeb4', '#98b4d2', '#fdfbf4'],
-      ['#41647c', '#919293', '#82a5bd', '#d2e0eb'],
-      ['#2e555d', '#6c8675', '#637e84', '#a8b7b7'],
-    ]
-    const polygon = (a, b, c, d, fill) => {
-      ctx.fillStyle = fill
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 1.25
+    function polygon(points, color) {
+      ctx.fillStyle = ctx.strokeStyle = color
       ctx.beginPath()
-      ctx.moveTo(a.x, a.y)
-      ctx.lineTo(b.x, b.y)
-      ctx.lineTo(c.x, c.y)
-      ctx.lineTo(d.x, d.y)
-      ctx.fill()
-    }
-    for (let layer = 0; layer < bands.length; layer++) {
-      const [shadow, light, blue, snow] = bands[layer].map(x => new Color(x))
-      const valleys = [306, 366, 434, 559]
-      const base = valleys[layer]
-      const points = []
-      const split = (a, b) => {
-        if (b.x - a.x < 9) { points.push(a); return }
-        const t = .38 + .24 * rand()
-        const middle = {
-          x: mix(a.x, b.x, t),
-          y: mix(a.y, b.y, t) + (rand() - .5) * (b.x - a.x) * (.5 - .07 * layer),
-        }
-        split(a, middle)
-        split(middle, b)
-      }
-      const n = [19, 13, 10, 9][layer]
-      let valley = { x: 0, y: base }
-      for (let i = 0; i < n; i++) {
-        const peak = { x: (i + .24 + rand() * .52) * w / n, y: base - 64 - rand() * 121 }
-        const next = { x: (i + 1) * w / n, y: i + 1 === n ? base : base - 55 * rand() }
-        split(valley, peak)
-        split(peak, next)
-        valley = next
-      }
-      points.push(valley)
-      const rows = 18
-      ctx.beginPath()
-      ctx.moveTo(0, h)
       for (const p of points) ctx.lineTo(p.x, p.y)
-      ctx.lineTo(w, h)
-      ctx.fillStyle = shadow.clone().lerp(light, .4).getStyle()
+      ctx.closePath()
       ctx.fill()
-      let prev = points
-      for (let row = 1; row <= rows; row++) {
-        const k = row / rows
-        const current = []
-        for (let i = 0; i < points.length; i++) {
-          const peak = points[i]
-          const u = peak.x * TAU / w
-          const waviness = Math.sin(k * Math.PI)
-          const offset = (Math.sin(7 * u) * 29 + Math.sin(24 * u) * 15) * waviness
-          const p = {
-            x: peak.x + offset,
-            y: mix(peak.y, Math.max(h, base + 228), k) + waviness * (14 * Math.sin(52 * u + k * 7) + 10 * rand()),
-          }
-          current.push(p)
-          if (i === 0) continue
-          const left = current[i - 1]
-          const distance = Math.min(points.length - 1, i + 3)
-          const slope = (points[Math.max(0, i - 4)].y - points[distance].y) / 39
-          const fine = (left.y - p.y) / Math.max(2, p.x - left.x)
-          const lit = clamp(.45 + slope * .43 + fine * .24 + (rand() - .5) * .22, 0, 1)
-          const snowline = base - 23 - 44 * layer + Math.sin(u * 29) * 12 - Math.abs(fine) * 13 + 19 * rand()
-          const white = layer < 3 && (p.y + prev[i].y) * .5 < snowline
-          const shade = white ? blue.clone().lerp(snow, lit) : shadow.clone().lerp(light, lit)
-          polygon(prev[i - 1], prev[i], p, left, shade.getStyle())
+      ctx.stroke()
+    }
+    for (let layer = 0; layer < mountain.bands.length; layer++) {
+      const [shadow, light, blue, snow] = mountain.bands[layer].map(x => new Color(x))
+      const base = [343, 396, 453, 535][layer]
+      const count = [17, 12, 9, 7][layer], step = w / count
+      const snowline = [284, 277, 238, 0][layer]
+      const wash = new Color()
+      // Chaque sommet, chaque col et son contrefort sont partagés
+      // par les deux versants. La première et la dernière coupe coïncident.
+      function spur(x, y, dx) {
+        const foot = base + 83 + rand()*55
+        return [{x, y}, ...[.28, .61, 1].map(t => ({
+          x: x + dx*t + (dx ? (rand()-.5)*step*.09 : 0),
+          y: mix(y, foot, t) + 22*(rand()-.5),
+        }))]
+      }
+      const first = spur(0, base, 0)
+      let left = first
+      function flank(a, b, side) {
+        const facing = side * (.25 + .16*rand())
+        const lit = clamp(.47 + facing, .05, .95)
+        const tone = t => wash.copy(shadow).lerp(light,t).getStyle()
+        const floor = p => ({ x: p.at(-1).x, y: h + 1 })
+        function facet(p, q, r) {
+          const slope = (p.y-q.y) / Math.max(12, q.x-p.x)
+          const strength = clamp(lit + .19*slope - .11*side + .22*(rand()-.5), 0, 1)
+          const y = (p.y+q.y+r.y)/3
+          const x = (p.x+q.x+r.x)/3
+          const cap = snowline + 15*Math.sin(TAU*23*x/w) + 28*(rand()-.5)
+          const white = y < cap || Math.min(p.y,q.y,r.y) < cap-73
+          const color = white ? wash.copy(blue).lerp(snow,strength).getStyle() : tone(strength)
+          polygon([p,q,r], color)
         }
-        prev = current
+        let prev
+        for (let row = 0; row < a.length; row++) {
+          const start = a[row], end = b[row]
+          const n = Math.max(2, Math.round((end.x-start.x) / [14, 26, 48, 85][row]))
+          const line = [start]
+          for (let i=1; i<n; i++) {
+            const t = (i + .6*(rand()-.5)) / n
+            line.push({
+              x: mix(start.x, end.x, t),
+              y: mix(start.y, end.y, t) + (rand()-.5)*(row ? 43 : 32),
+            })
+          }
+          line.push(end)
+          if (!prev) {
+            polygon([...a, floor(a), floor(b), ...b.slice().reverse(), ...line.slice(1,-1).reverse()], tone(lit))
+          } else {
+            let i = 0, j = 0
+            while (i+1 < prev.length || j+1 < line.length) {
+              if (j === n || (i+1 < prev.length && (i+.5)/(prev.length-1) < (j+.5)/n)) {
+                facet(prev[i], prev[i+1], line[j])
+                i++
+              } else {
+                facet(line[j], line[j+1], prev[i])
+                j++
+              }
+            }
+          }
+          prev = line
+        }
+      }
+      for (let i = 0; i < count; i++) {
+        const peak = spur(step*(i+.28+.44*rand()), base - 71 - (157-15*layer)*rand(),
+          step * (rand() < .5 ? -.2 : .2))
+        const next = i === count-1 ? first.map(p => ({x: w, y: p.y}))
+          : spur(step*(i+1), base-47*rand(), step*(rand()-.5)*.23)
+        flank(left, peak, 1)
+        flank(peak, next, -1)
+        left = next
       }
     }
   })
 }
 
-function horizonTexture(alpine) {
-  if (alpine) return alps()
+function horizonTexture(biome) {
+  if (biome === 'alpine') return alps()
+  const { ridges, valleys } = regions[biome] ?? regions.riviera
   const rand = randomSeed(29844)
   return paintedTexture(4096, 400, (ctx, w, h) => {
     for (let layer = 0; layer < 4; layer++) {
       const field = [5, 10, 23, 50, 100, 210, 390, 870].map(k => noiseGrid(k, 1, rand))
-      const colors = ['#9bb2d1', '#7b99bb', '#6087ad', '#497399']
-      const height = [0.79, 0.58, 0.42, 0.26][layer]
+      const height = [0.84, 0.60, 0.39, 0.23][layer]
       const grad = ctx.createLinearGradient(0, 0, 0, h)
-      grad.addColorStop(0.13, colors[layer])
-      grad.addColorStop(1, ['#c5d7e5', '#b0c9de', '#90b2d1', '#80a6c3'][layer])
+      grad.addColorStop(1-height, ridges[layer])
+      grad.addColorStop(1, valleys[layer])
       ctx.fillStyle = grad
       ctx.beginPath()
       ctx.moveTo(0, h)
@@ -167,8 +180,9 @@ function horizonTexture(alpine) {
         const u = x / w
         let n = 0
         for (let i = 0; i < field.length; i++) n += (field[i](u, 0) - 0.42) * 0.64 ** i
-        n = clamp(n + 0.45, 0.03, 1)
-        const sea = 1 - 0.79 * Math.max(0, Math.sin(u * TAU + 0.63)) ** 4
+        // Éviter les sommets tronqués par une saturation dure.
+        n = .52 + .42 * Math.tanh(1.37*n) + .065 * Math.sin(TAU*(u*15 + layer))
+        const sea = biome === 'riviera' ? 1 - .86 * Math.max(0, Math.sin(u * TAU + .63)) ** 4 : 1
         ctx.lineTo(x, h * (1 - n * height * sea))
       }
       ctx.lineTo(w, h)
@@ -177,40 +191,56 @@ function horizonTexture(alpine) {
   })
 }
 
-function skyDome(u, horizon, alpine) {
+// Panoramas partagés par le ciel et son reflet. Choisir la coordonnée
+// continue sur le bloc de pixels utilisé pour déterminer le mipmap.
+const panorama = `
+  uniform sampler2D peaks;
+  uniform vec3 uRock, uWaterline;
+  float longitude(vec3 d) {
+    float u1 = atan(d.z,d.x) / 6.2831853 + .5;
+    float u2 = fract(u1 + .5) - .5;
+    return fwidth(u1) <= fwidth(u2) + 1e-5 ? u1 : u2;
+  }
+  vec4 relief(float u, float v) {
+    vec4 c = texture2D(peaks, vec2(u, max(0., v)));
+    c.rgb = sRGBTransferOETF(vec4(c.rgb / max(.001, c.a), 1.)).rgb * uRock;
+    return c;
+  }
+`
+
+function skyDome(u, alpine) {
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false, depthTest: true,
-    uniforms: { ...u, peaks: { value: horizon }, alpine: { value: alpine } },
+    uniforms: { ...u, alpine: { value: alpine } },
     vertexShader: `
       varying vec3 direction;
       void main() {
         direction = position;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
-        gl_Position.z = gl_Position.w;
+        gl_Position.z = .999998 * gl_Position.w;
       }
     `,
-    fragmentShader: `
+    fragmentShader: panorama + `
       varying vec3 direction;
-      uniform sampler2D uNoise, peaks;
+      uniform sampler2D uNoise;
       uniform bool alpine;
-      uniform float uClock, uOvercast, uNight, uHaze;
-      uniform vec3 uSun, uSkyLow, uSkyHigh, uSkyTop, uMist, uCloudColor, uHalo, uRock;
+      uniform float uClock, uOvercast, uNight, uHaze, uDetail;
+      uniform vec3 uSun, uSkyLow, uSkyHigh, uSkyTop, uMist, uCloudColor, uHalo;
 
       void main() {
         vec3 d = normalize(direction);
         float h = max(0., d.y);
-        // Sans couture : on garde la coordonnée dont la dérivée ne saute pas.
-        float u1 = atan(d.z,d.x) / 6.2831853 + .5, u2 = fract(u1 + .5) - .5;
-        float u = fwidth(u1) <= fwidth(u2) + 1e-5 ? u1 : u2;
+        float u = longitude(d);
         float v = asin(h) * .63662;
-        vec3 sky = mix(uSkyLow,uSkyHigh,smoothstep(.0,.42,h));
-        sky = mix(sky,uSkyTop,smoothstep(.27,.93,h));
+        vec3 sky = mix(uSkyLow,uSkyHigh,smoothstep(-.032,.37,h));
+        sky = mix(sky,uSkyTop,smoothstep(.22,.85,h));
         float a = max(dot(d,uSun),0.);
-        float glow = pow(a,9.) * (1.-.84*uOvercast);
-        sky += uHalo*glow*mix(.24,.09,uNight);
+        float clear = 1.-smoothstep(.16,.91,uOvercast);
+        float glow = pow(a,9.) * clear;
+        sky = mix(sky, uHalo, glow * mix(.40,.1,uNight));
         if(uNight>.01) {
           vec2 pos = vec2(u*800.,v*405.);
-          float seed = fract(sin(dot(floor(pos),vec2(67.23,153.51))) * 917.19);
+          float seed = fract(sin(dot(floor(mod(pos,800.)),vec2(67.23,153.51))) * 917.19);
           float star = 1.-smoothstep(.0,.22,length(fract(pos)-.5));
           sky += smoothstep(.3,1.,uNight)*step(.978,seed)*star*smoothstep(.035,.19,h)*.79;
         }
@@ -218,15 +248,16 @@ function skyDome(u, horizon, alpine) {
         // Côté soleil : horizon doré. À l'opposé : bande rosée (ceinture de Vénus).
         float facing = dot(normalize(d.xz+1e-4), normalize(uSun.xz+1e-4))*.5+.5;
         float low = 1.-smoothstep(.0,.3,h);
-        sky += vec3(.16,.06,-.03)*dusk*low*pow(facing,4.);
+        sky = mix(sky,vec3(1.,.674,.41),dusk*low*pow(facing,4.)*.52);
         sky = mix(sky, vec3(.66,.52,.68), dusk*(1.-facing)*.3*smoothstep(.02,.1,h)*low);
 
         vec2 st = vec2(u + uClock * .00029, pow(v,.69) + .21);
         vec4 base = texture2D(uNoise, st);
         // Second échantillon décalé vers le soleil : faces éclairées et ombrées.
-        float su = atan(uSun.z,uSun.x) / 6.2831853 + .5;
-        vec2 toSun = vec2((fract(su-u+.5)-.5)*3., asin(clamp(uSun.y,0.,1.))*.63662 - v + .12);
-        vec4 lit = texture2D(uNoise, st + normalize(toSun)*vec2(.0045,.02));
+        // La composante tangentielle est continue à l'opposé du soleil.
+        vec2 toSun = vec2(dot(d.xz,vec2(uSun.z,-uSun.x)), uSun.y-h+.12);
+        vec2 offset = toSun * inversesqrt(.015 + dot(toSun,toSun));
+        vec4 lit = texture2D(uNoise, st + offset*vec2(.0045,.02));
 
         // Cirrus en altitude, visibles surtout par ciel dégagé.
         float cirrus = lit.b * smoothstep(.1,.3,h) * (1.-smoothstep(.6,.95,h)) * (1.-uOvercast);
@@ -236,26 +267,46 @@ function skyDome(u, horizon, alpine) {
         // Contours bourgeonnants : le détail ronge les bords, pas le cœur.
         float cover = base.r + .4*uOvercast;
         float shape = cover + (base.g-.42)*.22*(1.-smoothstep(.58,.8,cover));
-        float density = smoothstep(.47,.66,shape);
+        float density = smoothstep(.51,.605,shape);
         float shade = clamp((base.r - lit.r)*2.6 + (base.g - lit.g)*.35 + .55, 0., 1.);
-        vec3 shadowed = mix(uSkyLow*.86, uSkyHigh, .3);
+        vec3 shadowed = mix(uSkyLow*vec3(.76,.81,.94), uSkyHigh, .27);
         vec3 bright = mix(uCloudColor, uHalo, dusk*facing*.55);
-        vec3 cloud = mix(shadowed, bright, shade);
-        cloud *= 1. - .16*smoothstep(.65,.95,shape);
+        // Deux masses de lumière et une arête fine pour les cumulus.
+        float sculpt = .64*smoothstep(.22,.57,shade) + .36*smoothstep(.64,.83,shade);
+        vec3 cloud = mix(shadowed, bright, mix(shade,sculpt,.72));
+        if (uDetail > .5) {
+          float upper = texture2D(uNoise, st + vec2(.0,.035)).r;
+          cloud = mix(cloud,bright,.39*smoothstep(.08,.46,base.r-upper));
+        }
+        cloud *= 1. - .085*smoothstep(.65,.95,shape);
         // Liseré lumineux des bords minces face au soleil.
-        cloud += uHalo * pow(a,14.) * (1.-density) * (1.-uOvercast) * mix(.75,.2,uNight);
+        cloud = mix(cloud, uHalo, glow * (1.-density) * mix(.65,.2,uNight));
         cloud *= 1.-uOvercast*(.36-.36*base.r);
         float fade = smoothstep(.022,.115,h)*(1.-smoothstep(.73,1.,h));
-        sky = mix(sky, cloud, fade*(.9*density + .14*base.r));
-        sky += (uHalo*(.23*pow(a,48.)+.37*pow(a,620.)) + vec3(1.,.98,.93)*smoothstep(.99967,.99987,a))
-          * (1.-smoothstep(.18,.91,uOvercast));
+        sky = mix(sky, cloud, fade*(.94*density + .055*base.r));
+        // Diffusion analytique autour du disque. Le noyau large et la
+        // couronne serrée restent sous le blanc du disque même au couchant.
+        float radius = 1. - a;
+        // Un disque circulaire également en bord d'écran grand-angle.
+        vec3 eye = mat3(viewMatrix)*d, sun = mat3(viewMatrix)*uSun;
+        float r = length(eye.xy*sun.z - sun.xy*eye.z) / max(.001,eye.z*sun.z);
+        float aa = max(.0001,fwidth(r)*.55);
+        float disc = step(.95,a)*(1.-smoothstep(.032-aa,.032+aa,r));
+        float bloom = .43*exp(-radius*38.) + (.30+.14*uDetail)*exp(-radius*500.);
+        vec3 core = mix(vec3(1.,.992,.903),vec3(.86,.92,1.),uNight);
+        sky = mix(sky, mix(uHalo,core,.63), clear * bloom * (1.-.68*uNight));
+        sky += vec3(.061,.041,.016)*glow*(1.-uNight)*exp(-radius*17.);
+        sky = mix(sky,core,disc*clear);
         float my = alpine ? (d.y+.27)/.78 : d.y*3.125;
-        if (my < 1.) {
-          vec4 mountain = texture2D(peaks, vec2(u,max(0.,my)));
-          vec3 farColor = pow(mountain.rgb,vec3(.4545))*uRock;
-          farColor = mix(farColor,uMist,clamp(uHaze+.13+.18*(1.-smoothstep(.0,.14,h)),.0,1.));
-          sky = mix(sky,farColor,mountain.a);
-        }
+        // Le bord haut de la texture est transparent. Garder la lecture
+        // hors d'un branchement variable pour des dérivées de mipmap valides
+        // sur les pixels qui chevauchent la limite du panorama.
+        vec4 mountain = relief(u,my);
+        vec3 farColor = mix(mountain.rgb,uHalo,.18*glow*(1.-uNight));
+        float valleyMist = .36*(1.-smoothstep(-.012,.084,d.y));
+        farColor = mix(farColor,uMist,min(1.,uHaze+.09+valleyMist));
+        if (!alpine) farColor = mix(uWaterline,farColor,smoothstep(.0,.022,h));
+        sky = mix(sky,farColor,mountain.a);
         sky = mix(sky,uMist,uHaze*(1.-smoothstep(.0,.29,h)));
         gl_FragColor = vec4(sky,1.);
       }
@@ -269,32 +320,55 @@ function skyDome(u, horizon, alpine) {
 
 function seaSurface(uniforms) {
   const material = new ShaderMaterial({
-    uniforms,
+    uniforms: { ...uniforms },
     vertexShader: `
       varying vec3 pos;
       void main() {
         pos = (modelMatrix * vec4(position, 1.)).xyz;
         gl_Position = projectionMatrix * viewMatrix * vec4(pos,1.);
       }`,
-    fragmentShader: `
+    fragmentShader: panorama + `
       varying vec3 pos;
-      uniform sampler2D uNoise;
-      uniform float uClock, uNight, uOvercast, uHaze;
-      uniform vec3 uSun, uWater, uHalo, uMist;
+      uniform sampler2D uNoise, uShore;
+      uniform float uClock, uNight, uOvercast, uHaze, uDetail, uShoreSpan;
+      uniform vec3 uSun, uWater, uLagoon, uHalo, uMist, uSkyLow;
       void main() {
         vec3 d = pos - cameraPosition;
         float dist = length(d);
+        vec3 ray = d / dist;
         vec2 st = pos.xz;
-        float n = texture2D(uNoise, st * vec2(.047,.23) + uClock * .009).r;
-        float m = texture2D(uNoise, st.yx * vec2(.19,.035) - uClock * .013).r;
-        float reflection = pow(max(0.,dot(normalize(d.xz), normalize(uSun.xz))), 12.);
-        float grain = texture2D(uNoise, st * vec2(.15,.37) + vec2(.03,.015) * uClock).r;
-        float crest = .43*n + .33*m + .24*grain;
-        vec3 color = uWater + vec3(0.,.32,.11)*(1.-smoothstep(8.,85.,dist+24.*m))*(1.-uNight)*(1.-uOvercast);
-        color += (crest - .39) * mix(.33,.061,uNight);
-        color += uHalo*reflection*(1.-uOvercast)*(.12+.26*(1.-uSun.y));
-        color += smoothstep(.73-.13*reflection,.79-.065*reflection,crest)*uHalo*(.46+.78*reflection)*(1.-uOvercast);
-        color = mix(color, uMist,smoothstep(30.,mix(710.,128.,uHaze),dist));
+        float shore = texture2D(uShore,.5 + st/uShoreSpan).r;
+        vec2 p = mat2(.8,.6,-.6,.8)*st;
+        float n = texture2D(uNoise,p*vec2(.021,.164) + vec2(.004,.024)*uClock).r;
+        float m = texture2D(uNoise,st*vec2(.017,.116) - vec2(.006,.016)*uClock).r;
+        float crest = .61*n + .39*m;
+        float shallow = smoothstep(.04,.93,shore + .12*(m-.5));
+        vec3 color = mix(uWater,uLagoon,shallow);
+        float fresnel = pow(1.-clamp(-ray.y,0.,1.),4.);
+        color = mix(color,uSkyLow,(.125+.24*uOvercast)*fresnel);
+        color += (crest-.45)*mix(.14,.032,uNight);
+        float sunPath = pow(max(0.,dot(normalize(d.xz), normalize(uSun.xz))), 24.);
+        float glint = sunPath*(1.-smoothstep(.04,.48,abs(-ray.y-uSun.y)));
+        float daylight = (1.-.88*uNight)*(1.-uOvercast);
+        float reflection = (.08*sunPath+.26*glint)*daylight;
+        color = mix(color,uHalo,reflection);
+        float spark = smoothstep(.81-.26*glint,.94-.26*glint,crest);
+        float near = 1.-smoothstep(80.,290.,dist);
+        vec3 pearl = mix(uHalo,vec3(1.),.73);
+        color = mix(color,pearl,spark*daylight*(.32+.65*glint)*near);
+        if (uDetail > .5) {
+          float ripple = texture2D(uNoise, p*vec2(.028,.24) + vec2(.009,-.018)*uClock).r;
+          // Reprendre les couleurs des crêtes opposées sous les vaguelettes.
+          float y = -ray.y*3.125 + .14*(ripple-.5) + .05*(n-.5);
+          vec4 mirrored = relief(longitude(ray),y);
+          color = mix(color, mirrored.rgb, mirrored.a*fresnel*(1.-uHaze)*.31);
+          float foam = smoothstep(.927,.99,shore + .12*(ripple-.46));
+          color = mix(color,pearl,foam*(.14+.49*crest)*(1.-uNight));
+          float glitter = smoothstep(.62,.85,.58*ripple+.42*crest);
+          color = mix(color,pearl,near*daylight*(.28+.67*sunPath)*glitter);
+          color = mix(color,pearl,reflection*near*smoothstep(.40,.81,crest+.09*ripple)*.65);
+        }
+        color = mix(color, uWaterline,smoothstep(58.,mix(760.,128.,uHaze),dist));
         gl_FragColor = vec4(color,1.);
       }
     `,
@@ -312,12 +386,14 @@ export class Atmosphere {
     this.fog = new Color()
     this.skyTint = new Color()
     this.clouds = cloudTexture()
-    this.uniforms = atmosphereUniforms(this.clouds)
-    this.horizon = horizonTexture(biome === 'alpine')
-    this.sky = skyDome(this.uniforms, this.horizon, biome === 'alpine')
+    this.uniforms = atmosphereUniforms(this.clouds, biome, quality === 'high')
+    this.horizon = horizonTexture(biome)
+    this.uniforms.peaks = { value: this.horizon }
+    this.sky = skyDome(this.uniforms, biome === 'alpine')
     this.sea = seaSurface(this.uniforms)
-    this.sea.visible = biome !== 'alpine'
     this.fall = precipitation(this.uniforms)
+    this.shadowRight = new Vector3()
+    this.shadowUp = new Vector3()
     this.sun = new DirectionalLight()
     this.ambient = new HemisphereLight()
     this.sun.castShadow = true
@@ -333,6 +409,7 @@ export class Atmosphere {
 
   quality(quality) {
     this.high = quality === 'high'
+    this.uniforms.uDetail.value = Number(this.high)
     this.fall.geometry.instanceCount = this.high ? 4200 : 2400
     // Résolution stable même pendant une transition météo. La douceur des
     // ombres est ajustée par la couverture nuageuse sans réallouer la carte.
@@ -352,16 +429,29 @@ export class Atmosphere {
 
   update(camera, target, time) {
     this.sky.position.copy(camera.position)
-    this.sea.position.set(camera.position.x, this.biome === 'forest' ? 314.6 : 0, camera.position.z)
+    this.sea.position.x = camera.position.x
+    this.sea.position.z = camera.position.z
     this.uniforms.uClock.value = time
-    this.sun.target.position.set(target.x, target.y, target.z)
-    this.sun.position.copy(this.sun.target.position).addScaledVector(this.uniforms.uSun.value, 65)
+    this.uniforms.uObserver.value.copy(camera.position)
+    // Centrer les texels dans le plan orthogonal au soleil. La translation
+    // de la caméra ne fait plus ramper les ombres sur les lignes blanches.
+    const dir = this.uniforms.uSun.value
+    const { shadow } = this.sun
+    const step = 2 * shadow.camera.right / shadow.mapSize.x
+    const right = this.shadowRight.set(dir.z, 0, -dir.x).normalize()
+    const up = this.shadowUp.crossVectors(dir, right)
+    const center = this.sun.target.position.copy(target)
+    const x = center.dot(right), y = center.dot(up)
+    center.addScaledVector(right, Math.round(x / step) * step - x)
+      .addScaledVector(up, Math.round(y / step) * step - y)
+    this.sun.position.copy(center).addScaledVector(dir, 65)
   }
 
   dispose() {
     this.sun.shadow.dispose()
     this.clouds.dispose()
     this.horizon.dispose()
+    this.sea.material.uniforms.uShore?.value.dispose()
     for (const mesh of [this.sky, this.sea, this.fall]) {
       mesh.geometry.dispose()
       mesh.material.dispose()

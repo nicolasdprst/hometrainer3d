@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "assetPack": "COL-Mont-Ventoux",
+  "created": "2026-12-31",
+  "category": "real",
+  "isLoop": false,
+  "routeId": "mont-ventoux-bedoin",
+  "lengthM": 21292.08,
+  "routePointCount": 4827,
+  "altimetrySampleCount": 853,
+  "terrainSizeM": [
+    16000,
+    11800
+  ],
+  "heightGrid": [
+    1600,
+    1180
+  ],
+  "heightResolutionM": 10,
+  "orthoSize": [
+    3200,
+    2360
+  ],
+  "orthoResolutionM": 5,
+  "license": "Licence Ouverte / Open Licence 2.0 (IGN data; attribution required)",
+  "sources": [
+    "IGN BD TOPO",
+    "IGN RGE ALTI",
+    "IGN BD ORTHO"
+  ],
+  "files": [
+    {
+      "name": "PROMPT-CODEX.md",
+      "sizeBytes": 6457,
+      "sha256": "d0c769a1ff12a8a0bd111e73c2d6e5db15397473e81e5935551e0b731edac315"
+    },
+    {
+      "name": "README.md",
+      "sizeBytes": 7220,
+      "sha256": "e8e3d1e8a5dd87593b2c520a3a4c556f1c6d1a201fc9141eb3295486b9887895"
+    },
+    {
+      "name": "SOURCES-LICENCES.md",
+      "sizeBytes": 3657,
+      "sha256": "a06cdaf73f49a272266ca2beaf3b160414d3ab14b7b650d77b62514282153655"
+    },
+    {
+      "name": "apercu-ventoux.png",
+      "sizeBytes": 1599327,
+      "sha256": "4019e76dcad3ded0351caabffa8fddf4f2a4ff14a746675cccb3784d259969e0"
+    },
+    {
+      "name": "integration-example.ts",
+      "sizeBytes": 3153,
+      "sha256": "ff6459e7e6d2abefaf967f478af2edc1beb4449e47c5a7f60b5530b79dec11af"
+    },
+    {
+      "name": "profile.csv",
+      "sizeBytes": 40326,
+      "sha256": "996e16897126496b79e1b53c7684ca0d8acb25b026ed69f26ce90618a6b4bb89"
+    },
+    {
+      "name": "route.geojson",
+      "sizeBytes": 31423,
+      "sha256": "3881356f0c80164e08ad6cc310f6676a617d9aee2c53e8e2723e94bfb647570b"
+    },
+    {
+      "name": "route.gpx",
+      "sizeBytes": 70556,
+      "sha256": "250b9437534b278a7af471c7d3376c64d79e59b9388b078022d0ac60d7f18c71"
+    },
+    {
+      "name": "route.json",
+      "sizeBytes": 339754,
+      "sha256": "dec0651132288548b0e78a50e9b75feafed8dd31ef15816fd74b38d7136b5a8d"
+    },
+    {
+      "name": "source-ign.json",
+      "sizeBytes": 91796,
+      "sha256": "291f60cc4e8b79034da3e3fa0fd1cd0a9eb3253ac7a8d8d15f0d6419b871b231"
+    },
+    {
+      "name": "terrain-dem.tif",
+      "sizeBytes": 4333807,
+      "sha256": "ad3cf3a413ef4a98e4718aa16d2c7d276807a4c69281e98368192c006c451b0b"
+    },
+    {
+      "name": "terrain-height.u16le",
+      "sizeBytes": 3776000,
+      "sha256": "2945ccca0def7a02d147aeea9702ae5bbb8d5b697c7c5b34f529d4ea1640fb40"
+    },
+    {
+      "name": "terrain-ortho.jpg",
+      "sizeBytes": 1740483,
+      "sha256": "961219f89912d3a334f7e372390d5e8a7db58708a47f7c237954055b6936ff7d"
+    },
+    {
+      "name": "terrain.json",
+      "sizeBytes": 1283,
+      "sha256": "cd613ac4091b9ed77a582500f352868645ad14d15e38fe721ab27e2da0b52717"
+    }
+  ]
+}

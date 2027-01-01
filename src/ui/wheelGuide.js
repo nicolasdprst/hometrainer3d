@@ -38,7 +38,7 @@ export function createWheelGuide(el, fields) {
   let last, lastTime, watts
   return ({ rider, route, time }) => {
     const leader = rider.target ?? rider.obstacle
-    const meters = leader ? gap(rider.distance, leader.distance, route.length) : Infinity
+    const meters = leader ? gap(rider.distance, leader.distance, route.isLoop ? route.length : Infinity) : Infinity
     el.hidden = !!rider.passing || meters < BIKE_LENGTH || meters > 16 || leader?.speed < .5
     if (el.hidden) {
       last = null

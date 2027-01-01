@@ -37,11 +37,11 @@ function mapBounds(route) {
 
 export function createMap(route, element, bots) {
   const project = mapBounds(route)
-  const points = route.path.filter((_, i) => i % 17 === 0)
+  const points = route.path.filter((_, i) => i % 17 === 0 || (!route.isLoop && i === route.path.length - 1))
     .map(p => project(p).map(n => n.toFixed(1)).join(' ')).join('L')
-  const path = 'M' + points + 'Z'
+  const path = 'M' + points + (route.isLoop ? 'Z' : '')
   element.innerHTML = `<svg viewBox="0 0 158 158" class="mini-map" role="img" aria-label="Position sur le circuit">
-    <path d="${path}" fill="var(--pine)" stroke="var(--sage)" stroke-width="4" stroke-linejoin="round"/>
+    <path d="${path}" fill="${route.isLoop ? 'var(--pine)' : 'none'}" stroke="var(--sage)" stroke-width="4" stroke-linejoin="round"/>
     <path d="${path}" fill="none" stroke="var(--apricot)" pathLength="1" stroke-width="4.2" stroke-linecap="round" class="track-done"/>
     <g class="map-riders">${bots.map(bot =>
       `<circle r="3.85" fill="#${bot.jersey.toString(16).padStart(6, '0')}" stroke="#0a1525" stroke-width="1.5"/>`).join('')}</g>
@@ -54,9 +54,10 @@ export function createMap(route, element, bots) {
   const line = element.parentElement.querySelector('.profile-marker')
   const dot = element.parentElement.querySelector('.profile-dot')
   return rider => {
-    const ratio = mod(rider.distance, route.length) / route.length
+    const ratio = (route.isLoop ? mod(rider.distance, route.length) : rider.distance) / route.length
     const [x, y] = project(rider.road)
     dots.forEach((el, i) => {
+      if (bots[i].finished) { el.style.display = 'none'; return }
       const [x, y] = project(bots[i].road)
       el.setAttribute('cx', x)
       el.setAttribute('cy', y)

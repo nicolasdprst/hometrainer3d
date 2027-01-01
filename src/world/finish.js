@@ -1,3 +1,4 @@
+import { windShader } from './wind.js'
 import { ShaderChunk } from 'three'
 import { aerial, fragmentHead, surface, vertexBody, vertexHead } from './detail.js'
 
@@ -10,11 +11,23 @@ const shadows = ShaderChunk.shadowmap_pars_fragment.replace(
   `if (frustumTest && dot(vViewPosition, vViewPosition) < 46. * 46.) {
     shadowIntensity *= 1. - smoothstep(25., 46., length(vViewPosition));
     vec2 edge = abs(shadowCoord.xy - .5);
-    shadowIntensity *= smoothstep(0., .11, .5 - max(edge.x, edge.y));`
+    shadowIntensity *= smoothstep(0., .11, .5 - max(edge.x, edge.y));
+    // PCF matériel en croix tournée. Quatre lectures bilinéaires stables
+    // en qualité moyenne, disque de Vogel de Three en qualité élevée.
+    if (uDetail < .5) {
+      vec2 s = vec2(.63,.24) * shadowRadius / shadowMapSize;
+      vec2 t = vec2(-s.y,s.x);
+      float soft = texture(shadowMap,vec3(shadowCoord.xy+s,shadowCoord.z))
+                 + texture(shadowMap,vec3(shadowCoord.xy-s,shadowCoord.z))
+                 + texture(shadowMap,vec3(shadowCoord.xy+t,shadowCoord.z))
+                 + texture(shadowMap,vec3(shadowCoord.xy-t,shadowCoord.z));
+      return mix(1.,.25*soft,shadowIntensity);
+    }`
 )
 
 const declarations = `
-  uniform vec2 uPixel;
+  uniform vec3 uFill, uFillLight;
+  uniform vec2 uAltitude;
   uniform float uNight, uRain, uSnow, uOvercast;
   uniform vec3 uSun, uSkyHigh;
   uniform sampler2D uNoise;
@@ -55,18 +68,58 @@ const scenery = `
   }
   outgoingLight *= 1.-.17*uRain;
 `
-const cyclist = `
-  float rim = pow(1.-abs(dot(normal,normalize(vViewPosition))), 3.);
-  outgoingLight += diffuseColor.rgb * (rim*.14 + uNight*.36);
-`
-const grade = `
-  vec3 c = gl_FragColor.rgb;
-  float luma = dot(c, vec3(.2126,.7152,.0722));
-  c = mix(vec3(luma),c,1.012);
-  c += .058*c*(1.-c)*(2.*c-1.);
-  vec2 screen = gl_FragCoord.xy*uPixel - 1.;
-  float radius2 = dot(screen,screen);
-  gl_FragColor.rgb = c * (1.008 - .036*radius2*radius2);
+// Une seule direction dans la boucle Three.js. À la sortie de celle-ci
+// directLight.color contient déjà la visibilité PCF du soleil. Conserver
+// le spéculaire de Three et n'envelopper que sa composante diffuse.
+function lighting(kind, pavement, plants) {
+  const rim = kind === 'cyclist' ? .43 : plants ? .16 : .085
+  const shape = pavement || kind === 'ground' ? '' : `
+    float facing = saturate(dot(normal, geometryViewDir));
+    float edgeLight = 1. - facing;
+    float back = saturate(-dot(geometryViewDir, directLight.direction));
+    float silhouette = edgeLight * edgeLight * edgeLight * (.18 + .82*back)
+                     * smoothstep(-.32,.37, incidence);
+    reflectedLight.directDiffuse += sunlight * ${rim} * silhouette * (.38 + .62*diffuseColor.rgb);
+  `
+  const transmission = plants ? `
+    float leaf = step(3.5, vSurface);
+    vec3 scatter = vec3(1.25, 1., .48) * diffuseColor.rgb;
+    reflectedLight.directDiffuse += sunlight * scatter * leaf * (.055 + .23*back*back)
+                                  * saturate(.34 - incidence);
+  ` : ''
+  // Réflexion large du ciel dans la laque et le carbone. Le textile
+  // n'accroche cette lumière qu'à incidence rasante, même dans l'ombre.
+  const equipment = kind === 'cyclist' ? `
+    float coat = 1. - smoothstep(.40,.74,roughnessFactor);
+    vec3 reflected = reflect(-geometryViewDir, normal);
+    float skyBand = smoothstep(-.09,.46,dot(reflected,viewMatrix[1].xyz));
+    float upward = saturate(.48+.52*dot(normal,viewMatrix[1].xyz));
+    float sheen = edgeLight*edgeLight * (.045+.14*upward);
+    reflectedLight.indirectSpecular += uFillLight * (sheen + .018*upward + coat*(.016+.146*skyBand));
+  ` : ''
+  return `
+    #if NUM_DIR_LIGHTS == 1
+      float incidence = dot(normal, directLight.direction);
+      vec3 sunlight = directLight.color * RECIPROCAL_PI;
+      float wrapped = saturate((incidence + .21) / 1.21);
+      float wrapLight = mix(wrapped, smoothstep(.02,.86,wrapped), .32);
+      reflectedLight.directDiffuse += sunlight * diffuseColor.rgb * (wrapLight - saturate(incidence));
+      ${shape}
+      ${transmission}
+      ${equipment}
+    #endif
+    float fill = saturate(.32 + .68 * dot(normal, mat3(viewMatrix)*uFill));
+    reflectedLight.indirectDiffuse += uFillLight * diffuseColor.rgb * fill;
+  `
+}
+
+// Épaule douce en linéaire. Pas de correction gamma supplémentaire, de
+// vignette ou de double compression si on essaie un autre tone mapper.
+const shoulder = `
+  #ifndef TONE_MAPPING
+    vec3 highlight = max(outgoingLight - .59, vec3(0.));
+    outgoingLight -= highlight * highlight / (.46 + highlight);
+  #endif
 `
 
 export function finishMaterial(material, kind, uniforms, range = 0) {
@@ -77,26 +130,41 @@ export function finishMaterial(material, kind, uniforms, range = 0) {
     }
   ` : ''
   if (range || material.defines?.SECTOR_TIERS) material.alphaToCoverage = uniforms.uMultisampled.value
-  const effects = kind === 'asphalt' || material.userData.asphalt ? road : kind === 'cyclist' ? cyclist : scenery + windows
+  const plants = kind === 'nature' || kind === 'foliage'
+  const pavement = kind === 'asphalt' || material.userData.asphalt
+  const effects = pavement ? road : kind === 'cyclist' ? 'outgoingLight += diffuseColor.rgb * uNight * .36;' : scenery + windows
   material.customProgramCacheKey = () => 'velosim-' + kind + (range ? '-range' : '')
   const detail = surface[kind]
   // Après les effets existants, pour ne pas fausser la détection des fenêtres.
   const shade = detail ? 'outgoingLight *= tone;\n' : ''
   material.onBeforeCompile = shader => {
+    if (kind === 'ground') {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
+        'diffuseColor *= texture2D(map, vMapUv, 1.5);').replace('#include <color_fragment>', '')
+    }
     if (material.userData.asphalt) {
       shader.uniforms.uAsphalt = { value: material.userData.asphalt }
       shader.fragmentShader = 'uniform sampler2D uAsphalt;\n' + shader.fragmentShader
         .replace('#include <color_fragment>', `
-          float transition = smoothstep(.08, .92, vColor.r + .4 * (grain(vWorld.xz * .042) - .5));
-          vec3 pavedColor = texture2D(uAsphalt, vMapUv).rgb;
-          diffuseColor.rgb = mix(pavedColor, diffuseColor.rgb, transition);
+          // Réserver la lecture du bitume aux six mètres de raccord de
+          // chaque extrémité. Garder les dérivées hors du branchement.
+          float transition = 1.;
+          vec2 uvDx = dFdx(vMapUv), uvDy = dFdy(vMapUv);
+          vec2 dust = vWorld.xz * .042;
+          vec2 dx = dFdx(dust), dy = dFdy(dust);
+          if (vColor.r < .999) {
+            float fleck = textureGrad(uNoise,dust,dx,dy).r - .5;
+            transition = smoothstep(.08,.92,vColor.r + 1.6*fleck*vColor.r*(1.-vColor.r));
+            vec3 pavedColor = textureGrad(uAsphalt,vMapUv,uvDx,uvDy).rgb;
+            diffuseColor.rgb = mix(pavedColor, diffuseColor.rgb, transition);
+          }
         `)
     }
     if (kind === 'cyclist') {
       shader.vertexShader = 'attribute float rough;\nvarying float vRough;\n' + shader.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRough = rough;')
       shader.fragmentShader = 'varying float vRough;\n' + shader.fragmentShader
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vRough;')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(vRough, .29, .94);')
     }
     Object.assign(shader.uniforms, uniforms)
     if (kind === 'actor') {
@@ -104,18 +172,9 @@ export function finishMaterial(material, kind, uniforms, range = 0) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>',
         '#include <roughnessmap_fragment>\n roughnessFactor = max(roughnessFactor, .78);')
     }
-    if (kind === 'foliage') {
-      shader.vertexShader = 'uniform float uClock;\n' + shader.vertexShader
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-          float gust = sin(1.7*uClock + dot(instanceMatrix[3].xz, vec2(.23,.36)));
-          transformed.xz += vec2(.009,.004)*gust*position.y*position.y;
-        `)
-    }
-    if (kind === 'wheat') {
-      shader.vertexShader = 'uniform float uClock;\n' + shader.vertexShader
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-          transformed.x += .09 * position.y * position.y * sin(2.4*uClock + instanceMatrix[3].x);
-        `)
+    if (plants) {
+      shader.vertexShader = windShader(shader.vertexShader)
+      shader.fragmentShader = 'varying float vSurface;\n' + shader.fragmentShader
     }
     if (kind === 'crowd') {
       // Encouragements : sautillement et bras levés, sans calcul côté CPU.
@@ -129,7 +188,7 @@ export function finishMaterial(material, kind, uniforms, range = 0) {
     if (material.defines?.SECTOR_TIERS || range) {
       if (range) {
         shader.uniforms.uRange = { value: range }
-        shader.vertexShader = 'uniform float uRange, uDetail;\n' + shader.vertexShader
+        shader.vertexShader = (plants ? 'uniform float uRange;\n' : 'uniform float uRange, uDetail;\n') + shader.vertexShader
         project += `
           float limit = uRange * mix(.8, 1., uDetail);
           vCoverage = 1. - smoothstep(limit * .72, limit, distance(cameraPosition, vWorld));
@@ -157,11 +216,8 @@ export function finishMaterial(material, kind, uniforms, range = 0) {
     shader.fragmentShader = declarations + fragmentHead + shader.fragmentShader
       .replace('#include <shadowmap_pars_fragment>', shadows)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (detail ?? ''))
-      .replace('#include <opaque_fragment>', effects + shade + `
-        // Compression douce des hautes lumières avant conversion sRGB.
-        vec3 highlight = max(outgoingLight - .66, vec3(0.));
-        outgoingLight -= highlight * highlight / (.44 + highlight);
-        #include <opaque_fragment>`)
-      .replace('#include <fog_fragment>', grade + aerial)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + lighting(kind, pavement, plants))
+      .replace('#include <opaque_fragment>', effects + shade + shoulder + '#include <opaque_fragment>')
+      .replace('#include <fog_fragment>', aerial)
   }
 }

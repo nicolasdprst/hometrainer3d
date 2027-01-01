@@ -67,7 +67,7 @@ export function decide(r, length, time) {
     return
   }
   if (r.state === 'ROTATE_BACK') {
-    const tail = gap(r.distance, r.tail.distance, length)
+    const tail = gap(r.distance, r.tail?.distance ?? r.distance + 12, length)
     if (tail < 3 && time < r.until) return
     enter(r, 'RECOVER', time, 8)
     r.nextRelay = time + 19
@@ -120,7 +120,7 @@ export function decide(r, length, time) {
     const relay = wheel.id === 0 && time >= r.nextRelay && r.cooperation > .55 &&
       time - r.wheelSince > 13 + 13 * r.cooperation && r.stamina > .6 && r.watts < r.ftp
     const faster = time - r.wheelSince > 7 && r.road.grade > -2 &&
-      acceleration(r.speed, r.personalPace, r.mass, r.road.grade, r.road.y, 0, r.road.rolling) > .085
+      acceleration(r.speed, r.personalPace, r.mass, r.road.grade, r.road.altitude ?? r.road.y, 0, r.road.rolling) > .085
     if ((relay || faster) && pass(r, wheel, length, time, relay ? 'TAKE_RELAY' : 'OVERTAKE',
       relay ? 'relais joueur' : 'rythme faible')) return
     align(r, length)

@@ -43,6 +43,7 @@ export class Landscape {
       this.assets = new Environment()
     }
     this.sectors = new Map()
+    this.keep = new Set()
     this.quality(quality)
     // Un seul secteur d'avance. Le dessin ne dépend jamais du délai de réponse.
     try {
@@ -77,13 +78,15 @@ export class Landscape {
     for (const [kind, geometry] of Object.entries(meshes)) {
       const mesh = new Mesh(geometry, this.materials[kind === 'farmhouse' ? 'solid' : kind])
       mesh.name = kind
-      // Ne projeter que la silhouette des buissons et des pins, sans
-      // les pétales ni les brins d’herbe du dernier niveau de détail.
-      if (this.assets && kind === 'nature') {
+      if (kind === 'nature') {
+        mesh.customDepthMaterial = this.windDepth
+        // À la résolution de la carte PCF, les tiges et les pétales
+        // n'ajoutent pas de silhouette lisible. Garder les houppiers.
+        const limit = geometry.userData.ranges[this.high || !this.assets ? 1 : 0]
         let saved
         mesh.onBeforeShadow = () => {
           saved = geometry.drawRange.count
-          geometry.drawRange.count = Math.min(saved, geometry.userData.ranges[1])
+          geometry.drawRange.count = Math.min(saved, limit)
         }
         mesh.onAfterShadow = () => { geometry.drawRange.count = saved }
       }
@@ -113,7 +116,8 @@ export class Landscape {
     this.visible = visible
     this.detailed = detailed
     this.lastIndex = current
-    const keep = new Set()
+    const { keep } = this
+    keep.clear()
     for (let i = current - this.behind; i <= current + this.front; i++) {
       const index = mod(i, this.count)
       keep.add(index)

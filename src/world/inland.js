@@ -1,3 +1,4 @@
+import { country } from './palettes.js'
 import { clamp, mix } from '../math.js'
 import { house, romanArch, watchtower } from './architecture.js'
 import { color, lerp, point, tint, up, yaw } from './geometry.js'
@@ -6,10 +7,7 @@ import { chevron, parapet, rail, reflector } from './road.js'
 import { boulder, clump, cypress, grasses, pick, shrub, stonePine } from './vegetation.js'
 
 const widths = [4.46, 5.65, 9.5, 15, 24, 39, 68, 116]
-const fields = [0x78844c, 0xab985d, 0xd5a448, 0xaf9074]
-const rock = [0xba9477, 0xd4aa83, 0x997d6b, 0xcda684, 0xe7c7a0]
-const leaves = [0x476039, 0x5c773b, 0x67864d, 0x809047]
-const flowers = [0x8262ab, 0x9570ba, 0xa184c9, 0x705298]
+const { fields, rock, leaves, flowers } = country
 
 // Les premiers et derniers mètres reprennent le profil de la côte, y compris
 // les triangles immergés. Une interpolation cubique adoucit les deux raccords.
@@ -35,7 +33,7 @@ function crossSection(route, branch, edge, s, side) {
   return row.map((v, j) => lerp(shore[j], v, weight))
 }
 
-function lavender({ nature, rand }, rows) {
+function lavender({ nature, rand, high }, rows) {
   // Des sillons continus suivent les courbes de niveau, avec des brins au premier plan.
   for (let band = 1; band < 4; band++) {
     const n = [0, 3, 4, 6][band]
@@ -57,8 +55,11 @@ function lavender({ nature, rand }, rows) {
         }
         last = cross
         if (band < 3 && k < 16) {
-          nature.tier = band === 1 ? 1 : 2
           for (let l = 0; l < 5; l++) {
+            // Au-delà du premier plan, le sillon décrit déjà la silhouette.
+            // Garder les cinq bouquets près de la roue et fondre les autres
+            // avec le LOD des brins sans changer les tirages de la parcelle.
+            nature.tier = band === 1 && (high || l === 2) ? 1 : 2
             const root = surface(rows, k + (l + rand()) / 5, band, t + (rand() - .5) * .32 / n)
             const bloom = pick(flowers, rand)
             clump(nature, rand, up(root, .48), .35, .22 + rand() * .16, .37, bloom, 5)
@@ -92,6 +93,7 @@ function countryside(ctx, rows, side, branch, plot) {
   })
   const hamlet = plot % 7 === 0 && Math.abs(mid.curve) < .009
   if (hamlet) {
+    nature.anchor(base(8, 2, .5), 6.6)
     house(solid, rand, mid, 12.25 * side, base(8, 2, .5)[1] - mid.y + .22, branch.i === 0 ? 'chalet' : 'villa')
     for (const k of [4, 12]) cypress(nature, rand, base(k, 1, .6), 7 + rand() * 4)
     if (branch.i !== 0) house(solid, rand, route.at(from + 3 * step), side * 19, base(3, 3, .45)[1] - mid.y)
@@ -174,7 +176,7 @@ export function inlandSector(ctx, branch, edge) {
         const terrain = j === 0 ? 0x929657 : j < 4 ? field : branch.i === 3 ? 0xae8970 : 0x789354
         const shade = color(approach && side < 0 && j > 1 ? 0xbcb09c : 0x879259).clone()
           .lerp(color(terrain), clamp(depth / 115, 0, 1))
-        nature.quad(a[j], b[j], b[j + 1], a[j + 1], tint(shade, .94 + rand() * .09), shade)
+        nature.ground(a[j], b[j], b[j + 1], a[j + 1], tint(shade, .94 + rand() * .09), shade)
       }
       const s = from + step * k
       const p = route.at(s), q = route.at(s + step)

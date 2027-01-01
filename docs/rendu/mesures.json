@@ -1,0 +1,3044 @@
+{
+  "gpu": "ANGLE (AMD, Vulkan 1.4.318 (AMD Radeon Graphics (RADV RENOIR) (0x0000164C)), radv)",
+  "width": 1280,
+  "height": 720,
+  "frames": 360,
+  "warmup": 28,
+  "initial": {
+    "avant": [
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.04,
+        "distance": 42,
+        "start": 1627,
+        "ready": 1775,
+        "calls": 66,
+        "triangles": 241524,
+        "geometries": 65,
+        "textures": 17,
+        "sectors": 10,
+        "assets": 5,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 1,
+            "meters": 52.14,
+            "prepared": true,
+            "cpu": 5.9,
+            "frame": 16.7
+          }
+        ],
+        "stalls": [],
+        "programs": 22,
+        "meanCalls": 71.8,
+        "meanTriangles": 270754,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.7,
+        "worst": 16.8,
+        "cpu50": 3.1,
+        "cpu95": 4.5,
+        "cpuMax": 6.7,
+        "gpuSamples": 360,
+        "gpu50": 5.84,
+        "gpu95": 6.84
+      },
+      {
+        "circuit": "forest",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 110,
+        "weather": "clear",
+        "hour": 8,
+        "distance": 1150,
+        "start": 1200,
+        "ready": 1209,
+        "calls": 38,
+        "triangles": 201750,
+        "geometries": 33,
+        "textures": 15,
+        "sectors": 8,
+        "assets": 0,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 23,
+            "meters": 1195.64,
+            "prepared": true,
+            "cpu": 4.9,
+            "frame": 16.7
+          }
+        ],
+        "stalls": [],
+        "programs": 17,
+        "meanCalls": 38.4,
+        "meanTriangles": 197181,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.8,
+        "worst": 16.8,
+        "cpu50": 2.6,
+        "cpu95": 4,
+        "cpuMax": 9.2,
+        "gpuSamples": 360,
+        "gpu50": 5.14,
+        "gpu95": 5.86
+      },
+      {
+        "circuit": "alpine",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 10.34,
+        "distance": 1345,
+        "start": 1723,
+        "ready": 1732,
+        "calls": 47,
+        "triangles": 218418,
+        "geometries": 40,
+        "textures": 15,
+        "sectors": 10,
+        "assets": 0,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 26,
+            "meters": 1353.56,
+            "prepared": true,
+            "cpu": 3.4,
+            "frame": 16.7
+          }
+        ],
+        "stalls": [],
+        "programs": 16,
+        "meanCalls": 48.7,
+        "meanTriangles": 225972,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.8,
+        "worst": 16.8,
+        "cpu50": 2.2,
+        "cpu95": 3.4,
+        "cpuMax": 5.4,
+        "gpuSamples": 360,
+        "gpu50": 5.06,
+        "gpu95": 5.69
+      },
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.04,
+        "distance": 356,
+        "start": 1218,
+        "ready": 1367,
+        "calls": 68,
+        "triangles": 236442,
+        "geometries": 62,
+        "textures": 17,
+        "sectors": 10,
+        "assets": 7,
+        "fps": 59.8,
+        "fpsMin": 29.9,
+        "low1": 47.7,
+        "frameMean": 16.71,
+        "crossings": [
+          {
+            "index": 7,
+            "meters": 364.06,
+            "prepared": true,
+            "cpu": 7.4,
+            "frame": 16.7
+          },
+          {
+            "index": 8,
+            "meters": 416.1,
+            "prepared": true,
+            "cpu": 3.4,
+            "frame": 16.7
+          }
+        ],
+        "stalls": [
+          {
+            "n": 48,
+            "distance": 368.16,
+            "programs": 1,
+            "cpu": 39.2,
+            "frame": 33.4
+          }
+        ],
+        "programs": 23,
+        "meanCalls": 65.8,
+        "meanTriangles": 226001,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.8,
+        "worst": 33.4,
+        "cpu50": 3.1,
+        "cpu95": 4.4,
+        "cpuMax": 39.2,
+        "gpuSamples": 360,
+        "gpu50": 6.22,
+        "gpu95": 6.75
+      },
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.04,
+        "distance": 3420,
+        "start": 2207,
+        "ready": 2259,
+        "calls": 61,
+        "triangles": 431376,
+        "geometries": 50,
+        "textures": 17,
+        "sectors": 10,
+        "assets": 1,
+        "fps": 59.7,
+        "fpsMin": 29.9,
+        "low1": 39.9,
+        "frameMean": 16.76,
+        "crossings": [
+          {
+            "index": 66,
+            "meters": 3424.56,
+            "prepared": true,
+            "cpu": 8,
+            "frame": 16.7
+          },
+          {
+            "index": 67,
+            "meters": 3476.43,
+            "prepared": true,
+            "cpu": 4.3,
+            "frame": 16.7
+          }
+        ],
+        "stalls": [
+          {
+            "n": 26,
+            "distance": 3428.59,
+            "programs": 0,
+            "cpu": 3.1,
+            "frame": 33.4
+          },
+          {
+            "n": 104,
+            "distance": 3440.41,
+            "programs": 0,
+            "cpu": 3.3,
+            "frame": 33.3
+          }
+        ],
+        "programs": 19,
+        "meanCalls": 56.7,
+        "meanTriangles": 386376,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.7,
+        "worst": 33.4,
+        "cpu50": 2.7,
+        "cpu95": 4.2,
+        "cpuMax": 9.2,
+        "gpuSamples": 360,
+        "gpu50": 7.21,
+        "gpu95": 12.74
+      },
+      {
+        "circuit": "mont-ventoux-bedoin",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 8.09,
+        "distance": 19000,
+        "start": 1596,
+        "ready": 1601,
+        "calls": 62,
+        "triangles": 307172,
+        "geometries": 61,
+        "textures": 19,
+        "sectors": 83,
+        "assets": 0,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "meters": 19012.11,
+            "prepared": null,
+            "cpu": 5.8,
+            "frame": 16.7
+          },
+          {
+            "meters": 19024.17,
+            "prepared": null,
+            "cpu": 8.8,
+            "frame": 16.7
+          },
+          {
+            "meters": 19036.24,
+            "prepared": null,
+            "cpu": 10.1,
+            "frame": 16.7
+          },
+          {
+            "meters": 19048.36,
+            "prepared": null,
+            "cpu": 9.3,
+            "frame": 16.7
+          }
+        ],
+        "stalls": [],
+        "programs": 20,
+        "meanCalls": 61.9,
+        "meanTriangles": 290377,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.8,
+        "worst": 16.8,
+        "cpu50": 3,
+        "cpu95": 4.4,
+        "cpuMax": 10.1,
+        "gpuSamples": 360,
+        "gpu50": 4.55,
+        "gpu95": 5.27
+      },
+      {
+        "circuit": "riviera",
+        "quality": "high",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.04,
+        "distance": 42,
+        "start": 1336,
+        "ready": 1484,
+        "calls": 76,
+        "triangles": 341394,
+        "geometries": 78,
+        "textures": 18,
+        "sectors": 12,
+        "assets": 7,
+        "fps": 59.2,
+        "fpsMin": 29.9,
+        "low1": 30,
+        "frameMean": 16.9,
+        "crossings": [
+          {
+            "index": 1,
+            "meters": 52.14,
+            "prepared": true,
+            "cpu": 14.1,
+            "frame": 33.3
+          }
+        ],
+        "stalls": [
+          {
+            "n": 0,
+            "distance": 46.59,
+            "programs": 0,
+            "cpu": 4.1,
+            "frame": 33.2
+          },
+          {
+            "n": 20,
+            "distance": 49.76,
+            "programs": 0,
+            "cpu": 4.5,
+            "frame": 33.2
+          },
+          {
+            "n": 26,
+            "distance": 50.71,
+            "programs": 0,
+            "cpu": 4.2,
+            "frame": 33.4
+          },
+          {
+            "n": 35,
+            "distance": 52.14,
+            "programs": 0,
+            "cpu": 14.1,
+            "frame": 33.3
+          },
+          {
+            "n": 321,
+            "distance": 97.4,
+            "programs": 0,
+            "cpu": 11.4,
+            "frame": 33.4
+          },
+          {
+            "n": 342,
+            "distance": 100.71,
+            "programs": 1,
+            "cpu": 23.8,
+            "frame": 16.7
+          }
+        ],
+        "programs": 29,
+        "meanCalls": 81.4,
+        "meanTriangles": 378776,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.8,
+        "worst": 33.4,
+        "cpu50": 3.9,
+        "cpu95": 7,
+        "cpuMax": 23.8,
+        "gpuSamples": 360,
+        "gpu50": 7.25,
+        "gpu95": 11.78
+      },
+      {
+        "circuit": "forest",
+        "quality": "high",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 110,
+        "weather": "clear",
+        "hour": 8,
+        "distance": 1150,
+        "start": 1181,
+        "ready": 1188,
+        "calls": 45,
+        "triangles": 297978,
+        "geometries": 38,
+        "textures": 15,
+        "sectors": 9,
+        "assets": 0,
+        "fps": 59.8,
+        "fpsMin": 30,
+        "low1": 47.8,
+        "frameMean": 16.71,
+        "crossings": [
+          {
+            "index": 23,
+            "meters": 1195.64,
+            "prepared": true,
+            "cpu": 3.8,
+            "frame": 16.6
+          }
+        ],
+        "stalls": [
+          {
+            "n": 346,
+            "distance": 1208.65,
+            "programs": 0,
+            "cpu": 3.5,
+            "frame": 33.3
+          }
+        ],
+        "programs": 20,
+        "meanCalls": 45.1,
+        "meanTriangles": 295042,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.8,
+        "worst": 33.3,
+        "cpu50": 2.5,
+        "cpu95": 3.9,
+        "cpuMax": 8.2,
+        "gpuSamples": 360,
+        "gpu50": 6.49,
+        "gpu95": 7.84
+      },
+      {
+        "circuit": "alpine",
+        "quality": "high",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 10.34,
+        "distance": 1345,
+        "start": 1643,
+        "ready": 1652,
+        "calls": 52,
+        "triangles": 234222,
+        "geometries": 45,
+        "textures": 15,
+        "sectors": 12,
+        "assets": 0,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 26,
+            "meters": 1353.56,
+            "prepared": true,
+            "cpu": 3.3,
+            "frame": 16.6
+          }
+        ],
+        "stalls": [],
+        "programs": 19,
+        "meanCalls": 53.9,
+        "meanTriangles": 242193,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.7,
+        "worst": 16.8,
+        "cpu50": 2.4,
+        "cpu95": 3.2,
+        "cpuMax": 7.5,
+        "gpuSamples": 360,
+        "gpu50": 6.17,
+        "gpu95": 6.95
+      },
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": true,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.04,
+        "distance": 561,
+        "start": 902,
+        "ready": 978,
+        "calls": 93,
+        "triangles": 383248,
+        "geometries": 75,
+        "textures": 25,
+        "sectors": 10,
+        "assets": 5,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 11,
+            "meters": 572.08,
+            "prepared": true,
+            "cpu": 9.9,
+            "frame": 16.6
+          }
+        ],
+        "stalls": [],
+        "programs": 20,
+        "meanCalls": 93.5,
+        "meanTriangles": 386660,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.8,
+        "worst": 16.8,
+        "cpu50": 4.4,
+        "cpu95": 6.3,
+        "cpuMax": 9.9,
+        "gpuSamples": 360,
+        "gpu50": 6.34,
+        "gpu95": 7.37
+      },
+      {
+        "circuit": "riviera",
+        "quality": "high",
+        "count": 12,
+        "bots": 12,
+        "packed": true,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.04,
+        "distance": 561,
+        "start": 1376,
+        "ready": 1503,
+        "calls": 99,
+        "triangles": 444438,
+        "geometries": 82,
+        "textures": 25,
+        "sectors": 12,
+        "assets": 8,
+        "fps": 59.8,
+        "fpsMin": 30,
+        "low1": 47.8,
+        "frameMean": 16.71,
+        "crossings": [
+          {
+            "index": 11,
+            "meters": 572.08,
+            "prepared": true,
+            "cpu": 8.7,
+            "frame": 16.6
+          }
+        ],
+        "stalls": [
+          {
+            "n": 0,
+            "distance": 565.55,
+            "programs": 0,
+            "cpu": 7.1,
+            "frame": 33.3
+          },
+          {
+            "n": 25,
+            "distance": 569.27,
+            "programs": 1,
+            "cpu": 20.8,
+            "frame": 16.7
+          }
+        ],
+        "programs": 22,
+        "meanCalls": 99.3,
+        "meanTriangles": 450547,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.8,
+        "worst": 33.3,
+        "cpu50": 4.4,
+        "cpu95": 5.9,
+        "cpuMax": 20.8,
+        "gpuSamples": 360,
+        "gpu50": 7.38,
+        "gpu95": 8.7
+      }
+    ],
+    "apres": [
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.04,
+        "distance": 42,
+        "start": 1639,
+        "ready": 1909,
+        "calls": 67,
+        "triangles": 251212,
+        "geometries": 65,
+        "textures": 18,
+        "sectors": 10,
+        "assets": 5,
+        "fps": 37.4,
+        "fpsMin": 20,
+        "low1": 20,
+        "frameMean": 26.71,
+        "crossings": [
+          {
+            "index": 1,
+            "meters": 52.14,
+            "prepared": true,
+            "cpu": 12.9,
+            "frame": 49.9
+          }
+        ],
+        "stalls": [
+          {
+            "n": 2,
+            "distance": 46.91,
+            "programs": 0,
+            "cpu": 10.7,
+            "frame": 50.1
+          },
+          {
+            "n": 3,
+            "distance": 47.07,
+            "programs": 0,
+            "cpu": 10.6,
+            "frame": 33.3
+          },
+          {
+            "n": 4,
+            "distance": 47.23,
+            "programs": 0,
+            "cpu": 8.6,
+            "frame": 50
+          },
+          {
+            "n": 5,
+            "distance": 47.39,
+            "programs": 0,
+            "cpu": 8,
+            "frame": 33.3
+          },
+          {
+            "n": 6,
+            "distance": 47.54,
+            "programs": 0,
+            "cpu": 8.3,
+            "frame": 33.3
+          },
+          {
+            "n": 7,
+            "distance": 47.7,
+            "programs": 0,
+            "cpu": 7.5,
+            "frame": 33.4
+          },
+          {
+            "n": 8,
+            "distance": 47.86,
+            "programs": 0,
+            "cpu": 6.6,
+            "frame": 50
+          },
+          {
+            "n": 10,
+            "distance": 48.18,
+            "programs": 0,
+            "cpu": 6,
+            "frame": 33.3
+          }
+        ],
+        "programs": 22,
+        "meanCalls": 73.3,
+        "meanTriangles": 284750,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 33.3,
+        "frame95": 49.9,
+        "worst": 50.1,
+        "cpu50": 5.6,
+        "cpu95": 8.1,
+        "cpuMax": 12.9,
+        "gpuSamples": 360,
+        "gpu50": 4.16,
+        "gpu95": 16.75
+      },
+      {
+        "circuit": "forest",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 110,
+        "weather": "clear",
+        "hour": 8,
+        "distance": 1150,
+        "start": 1104,
+        "ready": 1132,
+        "calls": 39,
+        "triangles": 194782,
+        "geometries": 30,
+        "textures": 16,
+        "sectors": 8,
+        "assets": 0,
+        "fps": 44.1,
+        "fpsMin": 20,
+        "low1": 21.8,
+        "frameMean": 22.68,
+        "crossings": [
+          {
+            "index": 23,
+            "meters": 1195.64,
+            "prepared": true,
+            "cpu": 7.9,
+            "frame": 33.3
+          }
+        ],
+        "stalls": [
+          {
+            "n": 5,
+            "distance": 1155.38,
+            "programs": 0,
+            "cpu": 4.5,
+            "frame": 33.3
+          },
+          {
+            "n": 7,
+            "distance": 1155.69,
+            "programs": 0,
+            "cpu": 5.6,
+            "frame": 33.3
+          },
+          {
+            "n": 8,
+            "distance": 1155.85,
+            "programs": 0,
+            "cpu": 7.8,
+            "frame": 33.3
+          },
+          {
+            "n": 9,
+            "distance": 1156.01,
+            "programs": 0,
+            "cpu": 6.5,
+            "frame": 33.4
+          },
+          {
+            "n": 10,
+            "distance": 1156.17,
+            "programs": 0,
+            "cpu": 5.5,
+            "frame": 33.3
+          },
+          {
+            "n": 12,
+            "distance": 1156.48,
+            "programs": 0,
+            "cpu": 7.3,
+            "frame": 33.4
+          },
+          {
+            "n": 14,
+            "distance": 1156.8,
+            "programs": 0,
+            "cpu": 5.4,
+            "frame": 33.3
+          },
+          {
+            "n": 16,
+            "distance": 1157.11,
+            "programs": 0,
+            "cpu": 4.8,
+            "frame": 33.2
+          }
+        ],
+        "programs": 17,
+        "meanCalls": 39,
+        "meanTriangles": 193907,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 33.4,
+        "worst": 50.1,
+        "cpu50": 4.1,
+        "cpu95": 6,
+        "cpuMax": 7.9,
+        "gpuSamples": 360,
+        "gpu50": 4.36,
+        "gpu95": 16.14
+      },
+      {
+        "circuit": "alpine",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 10.34,
+        "distance": 1345,
+        "start": 1247,
+        "ready": 1260,
+        "calls": 47,
+        "triangles": 216598,
+        "geometries": 37,
+        "textures": 15,
+        "sectors": 10,
+        "assets": 0,
+        "fps": 41.9,
+        "fpsMin": 15,
+        "low1": 18.4,
+        "frameMean": 23.84,
+        "crossings": [
+          {
+            "index": 26,
+            "meters": 1353.56,
+            "prepared": true,
+            "cpu": 6.9,
+            "frame": 33.3
+          }
+        ],
+        "stalls": [
+          {
+            "n": 3,
+            "distance": 1349.97,
+            "programs": 0,
+            "cpu": 6,
+            "frame": 66.7
+          },
+          {
+            "n": 4,
+            "distance": 1350.12,
+            "programs": 0,
+            "cpu": 5,
+            "frame": 33.2
+          },
+          {
+            "n": 8,
+            "distance": 1350.73,
+            "programs": 0,
+            "cpu": 4.4,
+            "frame": 33.3
+          },
+          {
+            "n": 13,
+            "distance": 1351.48,
+            "programs": 0,
+            "cpu": 4.7,
+            "frame": 33.2
+          },
+          {
+            "n": 19,
+            "distance": 1352.38,
+            "programs": 0,
+            "cpu": 5.1,
+            "frame": 33.4
+          },
+          {
+            "n": 21,
+            "distance": 1352.68,
+            "programs": 0,
+            "cpu": 4,
+            "frame": 33.4
+          },
+          {
+            "n": 27,
+            "distance": 1353.56,
+            "programs": 0,
+            "cpu": 6.9,
+            "frame": 33.3
+          },
+          {
+            "n": 28,
+            "distance": 1353.71,
+            "programs": 0,
+            "cpu": 7,
+            "frame": 33.3
+          }
+        ],
+        "programs": 16,
+        "meanCalls": 48.5,
+        "meanTriangles": 224092,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 33.4,
+        "worst": 66.7,
+        "cpu50": 4.2,
+        "cpu95": 6.4,
+        "cpuMax": 19.4,
+        "gpuSamples": 360,
+        "gpu50": 4.04,
+        "gpu95": 16.65
+      },
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.04,
+        "distance": 356,
+        "start": 648,
+        "ready": 762,
+        "calls": 68,
+        "triangles": 236002,
+        "geometries": 60,
+        "textures": 18,
+        "sectors": 10,
+        "assets": 7,
+        "fps": 59.8,
+        "fpsMin": 29.9,
+        "low1": 47.7,
+        "frameMean": 16.71,
+        "crossings": [
+          {
+            "index": 7,
+            "meters": 364.06,
+            "prepared": true,
+            "cpu": 6.2,
+            "frame": 16.7
+          },
+          {
+            "index": 8,
+            "meters": 416.1,
+            "prepared": true,
+            "cpu": 4.4,
+            "frame": 16.7
+          }
+        ],
+        "stalls": [
+          {
+            "n": 122,
+            "distance": 379.8,
+            "programs": 0,
+            "cpu": 6.5,
+            "frame": 33.4
+          }
+        ],
+        "programs": 22,
+        "meanCalls": 65.9,
+        "meanTriangles": 225735,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.7,
+        "worst": 33.4,
+        "cpu50": 2.8,
+        "cpu95": 6.2,
+        "cpuMax": 8.5,
+        "gpuSamples": 360,
+        "gpu50": 5.52,
+        "gpu95": 6.82
+      },
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.04,
+        "distance": 3420,
+        "start": 2197,
+        "ready": 2225,
+        "calls": 61,
+        "triangles": 367440,
+        "geometries": 47,
+        "textures": 18,
+        "sectors": 10,
+        "assets": 1,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 66,
+            "meters": 3424.56,
+            "prepared": true,
+            "cpu": 5.8,
+            "frame": 16.7
+          },
+          {
+            "index": 67,
+            "meters": 3476.43,
+            "prepared": true,
+            "cpu": 5.8,
+            "frame": 16.7
+          }
+        ],
+        "stalls": [],
+        "programs": 18,
+        "meanCalls": 57.2,
+        "meanTriangles": 329042,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.8,
+        "worst": 16.8,
+        "cpu50": 2.5,
+        "cpu95": 4,
+        "cpuMax": 6.7,
+        "gpuSamples": 360,
+        "gpu50": 7.63,
+        "gpu95": 8.22
+      },
+      {
+        "circuit": "mont-ventoux-bedoin",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 8.09,
+        "distance": 19000,
+        "start": 1578,
+        "ready": 1583,
+        "calls": 62,
+        "triangles": 307172,
+        "geometries": 55,
+        "textures": 19,
+        "sectors": 83,
+        "assets": 0,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "meters": 19012.11,
+            "prepared": null,
+            "cpu": 5.5,
+            "frame": 16.7
+          },
+          {
+            "meters": 19024.17,
+            "prepared": null,
+            "cpu": 7.2,
+            "frame": 16.6
+          },
+          {
+            "meters": 19036.24,
+            "prepared": null,
+            "cpu": 10.1,
+            "frame": 16.7
+          },
+          {
+            "meters": 19048.36,
+            "prepared": null,
+            "cpu": 7.5,
+            "frame": 16.6
+          }
+        ],
+        "stalls": [],
+        "programs": 18,
+        "meanCalls": 61.8,
+        "meanTriangles": 289171,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.8,
+        "worst": 16.8,
+        "cpu50": 2.3,
+        "cpu95": 3.5,
+        "cpuMax": 10.1,
+        "gpuSamples": 360,
+        "gpu50": 4.21,
+        "gpu95": 4.69
+      },
+      {
+        "circuit": "riviera",
+        "quality": "high",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.04,
+        "distance": 42,
+        "start": 1203,
+        "ready": 1309,
+        "calls": 76,
+        "triangles": 341394,
+        "geometries": 76,
+        "textures": 19,
+        "sectors": 12,
+        "assets": 7,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 1,
+            "meters": 52.14,
+            "prepared": true,
+            "cpu": 6.7,
+            "frame": 16.6
+          }
+        ],
+        "stalls": [],
+        "programs": 27,
+        "meanCalls": 82.4,
+        "meanTriangles": 388619,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.7,
+        "worst": 16.8,
+        "cpu50": 3.7,
+        "cpu95": 5.8,
+        "cpuMax": 14.9,
+        "gpuSamples": 360,
+        "gpu50": 7.6,
+        "gpu95": 9.45
+      },
+      {
+        "circuit": "forest",
+        "quality": "high",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 110,
+        "weather": "clear",
+        "hour": 8,
+        "distance": 1150,
+        "start": 1080,
+        "ready": 1089,
+        "calls": 45,
+        "triangles": 279002,
+        "geometries": 35,
+        "textures": 16,
+        "sectors": 9,
+        "assets": 0,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 23,
+            "meters": 1195.64,
+            "prepared": true,
+            "cpu": 2.7,
+            "frame": 16.6
+          }
+        ],
+        "stalls": [],
+        "programs": 18,
+        "meanCalls": 45.2,
+        "meanTriangles": 275771,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.7,
+        "worst": 16.8,
+        "cpu50": 2,
+        "cpu95": 3.7,
+        "cpuMax": 8.3,
+        "gpuSamples": 360,
+        "gpu50": 7.12,
+        "gpu95": 8.26
+      },
+      {
+        "circuit": "alpine",
+        "quality": "high",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 10.34,
+        "distance": 1345,
+        "start": 1046,
+        "ready": 1061,
+        "calls": 52,
+        "triangles": 230134,
+        "geometries": 42,
+        "textures": 15,
+        "sectors": 12,
+        "assets": 0,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 26,
+            "meters": 1353.56,
+            "prepared": true,
+            "cpu": 4.1,
+            "frame": 16.6
+          }
+        ],
+        "stalls": [],
+        "programs": 17,
+        "meanCalls": 53.6,
+        "meanTriangles": 238020,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.8,
+        "worst": 16.8,
+        "cpu50": 2.4,
+        "cpu95": 3.5,
+        "cpuMax": 9.4,
+        "gpuSamples": 360,
+        "gpu50": 6.27,
+        "gpu95": 6.94
+      },
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": true,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.04,
+        "distance": 561,
+        "start": 1592,
+        "ready": 1743,
+        "calls": 93,
+        "triangles": 382332,
+        "geometries": 63,
+        "textures": 26,
+        "sectors": 10,
+        "assets": 5,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 11,
+            "meters": 572.08,
+            "prepared": true,
+            "cpu": 6,
+            "frame": 16.6
+          }
+        ],
+        "stalls": [],
+        "programs": 20,
+        "meanCalls": 93.5,
+        "meanTriangles": 385773,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.8,
+        "worst": 16.8,
+        "cpu50": 4.7,
+        "cpu95": 7.2,
+        "cpuMax": 13.8,
+        "gpuSamples": 360,
+        "gpu50": 5.72,
+        "gpu95": 7.43
+      },
+      {
+        "circuit": "riviera",
+        "quality": "high",
+        "count": 12,
+        "bots": 12,
+        "packed": true,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.04,
+        "distance": 561,
+        "start": 1254,
+        "ready": 1417,
+        "calls": 99,
+        "triangles": 444438,
+        "geometries": 70,
+        "textures": 26,
+        "sectors": 12,
+        "assets": 8,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 11,
+            "meters": 572.08,
+            "prepared": true,
+            "cpu": 7.8,
+            "frame": 16.6
+          }
+        ],
+        "stalls": [
+          {
+            "n": 25,
+            "distance": 569.27,
+            "programs": 0,
+            "cpu": 19.7,
+            "frame": 16.6
+          }
+        ],
+        "programs": 23,
+        "meanCalls": 99.3,
+        "meanTriangles": 450586,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.7,
+        "worst": 16.8,
+        "cpu50": 4.5,
+        "cpu95": 7.1,
+        "cpuMax": 19.7,
+        "gpuSamples": 360,
+        "gpu50": 8.33,
+        "gpu95": 10.08
+      }
+    ]
+  },
+  "reprise": {
+    "avant": [
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.04,
+        "distance": 42,
+        "start": 1632,
+        "ready": 1817,
+        "calls": 66,
+        "triangles": 241524,
+        "geometries": 65,
+        "textures": 17,
+        "sectors": 10,
+        "assets": 5,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 1,
+            "meters": 52.14,
+            "prepared": true,
+            "cpu": 8.6,
+            "frame": 16.7
+          }
+        ],
+        "stalls": [],
+        "programs": 22,
+        "meanCalls": 71.8,
+        "meanTriangles": 270754,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.7,
+        "worst": 16.8,
+        "cpu50": 2.8,
+        "cpu95": 5.8,
+        "cpuMax": 10.2,
+        "gpuSamples": 360,
+        "gpu50": 5.95,
+        "gpu95": 7.17
+      },
+      {
+        "circuit": "forest",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 110,
+        "weather": "clear",
+        "hour": 8,
+        "distance": 1150,
+        "start": 1198,
+        "ready": 1207,
+        "calls": 38,
+        "triangles": 201750,
+        "geometries": 33,
+        "textures": 15,
+        "sectors": 8,
+        "assets": 0,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 23,
+            "meters": 1195.64,
+            "prepared": true,
+            "cpu": 4.7,
+            "frame": 16.6
+          }
+        ],
+        "stalls": [],
+        "programs": 17,
+        "meanCalls": 38.4,
+        "meanTriangles": 197181,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.7,
+        "worst": 16.8,
+        "cpu50": 2.2,
+        "cpu95": 3.2,
+        "cpuMax": 5.3,
+        "gpuSamples": 360,
+        "gpu50": 5.04,
+        "gpu95": 5.52
+      },
+      {
+        "circuit": "alpine",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 10.34,
+        "distance": 1345,
+        "start": 1649,
+        "ready": 1657,
+        "calls": 47,
+        "triangles": 218418,
+        "geometries": 40,
+        "textures": 15,
+        "sectors": 10,
+        "assets": 0,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 26,
+            "meters": 1353.56,
+            "prepared": true,
+            "cpu": 3.8,
+            "frame": 16.7
+          }
+        ],
+        "stalls": [],
+        "programs": 16,
+        "meanCalls": 48.7,
+        "meanTriangles": 225972,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.7,
+        "worst": 16.8,
+        "cpu50": 2.3,
+        "cpu95": 3.3,
+        "cpuMax": 6.1,
+        "gpuSamples": 360,
+        "gpu50": 4.94,
+        "gpu95": 5.61
+      }
+    ],
+    "apres": [
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.04,
+        "distance": 42,
+        "start": 1498,
+        "ready": 1634,
+        "calls": 67,
+        "triangles": 251212,
+        "geometries": 65,
+        "textures": 18,
+        "sectors": 10,
+        "assets": 5,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 1,
+            "meters": 52.14,
+            "prepared": true,
+            "cpu": 6.4,
+            "frame": 16.7
+          }
+        ],
+        "stalls": [],
+        "programs": 22,
+        "meanCalls": 73.3,
+        "meanTriangles": 284750,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.7,
+        "worst": 16.8,
+        "cpu50": 3.1,
+        "cpu95": 5.5,
+        "cpuMax": 9.3,
+        "gpuSamples": 360,
+        "gpu50": 5.39,
+        "gpu95": 6.32
+      },
+      {
+        "circuit": "forest",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 110,
+        "weather": "clear",
+        "hour": 8,
+        "distance": 1150,
+        "start": 1038,
+        "ready": 1057,
+        "calls": 39,
+        "triangles": 194782,
+        "geometries": 30,
+        "textures": 16,
+        "sectors": 8,
+        "assets": 0,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 23,
+            "meters": 1195.64,
+            "prepared": true,
+            "cpu": 3.1,
+            "frame": 16.7
+          }
+        ],
+        "stalls": [],
+        "programs": 17,
+        "meanCalls": 39,
+        "meanTriangles": 193907,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.8,
+        "worst": 16.8,
+        "cpu50": 2,
+        "cpu95": 3.4,
+        "cpuMax": 11.3,
+        "gpuSamples": 360,
+        "gpu50": 4.89,
+        "gpu95": 5.4
+      },
+      {
+        "circuit": "alpine",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 10.34,
+        "distance": 1345,
+        "start": 1055,
+        "ready": 1067,
+        "calls": 47,
+        "triangles": 216598,
+        "geometries": 37,
+        "textures": 15,
+        "sectors": 10,
+        "assets": 0,
+        "fps": 60,
+        "fpsMin": 59.5,
+        "low1": 59.5,
+        "frameMean": 16.67,
+        "crossings": [
+          {
+            "index": 26,
+            "meters": 1353.56,
+            "prepared": true,
+            "cpu": 6.1,
+            "frame": 16.6
+          }
+        ],
+        "stalls": [],
+        "programs": 16,
+        "meanCalls": 48.5,
+        "meanTriangles": 224092,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 16.7,
+        "frame95": 16.7,
+        "worst": 16.8,
+        "cpu50": 2.1,
+        "cpu95": 3.3,
+        "cpuMax": 9.5,
+        "gpuSamples": 360,
+        "gpu50": 4.63,
+        "gpu95": 5.19
+      }
+    ]
+  },
+  "lectureSynchrone": {
+    "frames": 240,
+    "avant": [
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.01,
+        "distance": 3420,
+        "start": 2750,
+        "ready": 2799,
+        "calls": 56,
+        "triangles": 381620,
+        "geometries": 47,
+        "textures": 17,
+        "sectors": 10,
+        "assets": 1,
+        "fps": 71.4,
+        "fpsMin": 31.5,
+        "low1": 44.1,
+        "frameMean": 14.01,
+        "crossings": [
+          {
+            "index": 66,
+            "meters": 3424.56,
+            "prepared": true,
+            "cpu": 10.9,
+            "frame": 31.7
+          }
+        ],
+        "stalls": [
+          {
+            "n": 0,
+            "distance": 3424.56,
+            "programs": 0,
+            "cpu": 10.9,
+            "frame": 31.7
+          }
+        ],
+        "programs": 18,
+        "meanCalls": 57.2,
+        "meanTriangles": 393657,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 13.7,
+        "frame95": 16.1,
+        "worst": 31.7,
+        "cpu50": 2.1,
+        "cpu95": 3.4,
+        "cpuMax": 10.9,
+        "gpuSamples": 0,
+        "gpu50": null,
+        "gpu95": null
+      },
+      {
+        "circuit": "forest",
+        "quality": "high",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 110,
+        "weather": "clear",
+        "hour": 7.98,
+        "distance": 1150,
+        "start": 1189,
+        "ready": 1200,
+        "calls": 44,
+        "triangles": 278582,
+        "geometries": 35,
+        "textures": 15,
+        "sectors": 9,
+        "assets": 0,
+        "fps": 94.7,
+        "fpsMin": 71.4,
+        "low1": 76.1,
+        "frameMean": 10.56,
+        "crossings": [],
+        "stalls": [],
+        "programs": 16,
+        "meanCalls": 44.9,
+        "meanTriangles": 295262,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 10.5,
+        "frame95": 11.2,
+        "worst": 14,
+        "cpu50": 1.8,
+        "cpu95": 2.3,
+        "cpuMax": 3.8,
+        "gpuSamples": 0,
+        "gpu50": null,
+        "gpu95": null
+      },
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.01,
+        "distance": 3420,
+        "start": 2088,
+        "ready": 2118,
+        "calls": 56,
+        "triangles": 381620,
+        "geometries": 47,
+        "textures": 17,
+        "sectors": 10,
+        "assets": 1,
+        "fps": 73.4,
+        "fpsMin": 43.5,
+        "low1": 51.5,
+        "frameMean": 13.63,
+        "crossings": [
+          {
+            "index": 66,
+            "meters": 3424.56,
+            "prepared": true,
+            "cpu": 5.5,
+            "frame": 23
+          }
+        ],
+        "stalls": [],
+        "programs": 19,
+        "meanCalls": 57.2,
+        "meanTriangles": 393657,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 13.5,
+        "frame95": 14.5,
+        "worst": 23,
+        "cpu50": 1.8,
+        "cpu95": 2.5,
+        "cpuMax": 5.5,
+        "gpuSamples": 0,
+        "gpu50": null,
+        "gpu95": null
+      },
+      {
+        "circuit": "forest",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 110,
+        "weather": "clear",
+        "hour": 7.98,
+        "distance": 1150,
+        "start": 1145,
+        "ready": 1151,
+        "calls": 38,
+        "triangles": 192520,
+        "geometries": 30,
+        "textures": 15,
+        "sectors": 8,
+        "assets": 0,
+        "fps": 111.8,
+        "fpsMin": 78.1,
+        "low1": 82,
+        "frameMean": 8.95,
+        "crossings": [],
+        "stalls": [],
+        "programs": 17,
+        "meanCalls": 38,
+        "meanTriangles": 195463,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 8.9,
+        "frame95": 9.7,
+        "worst": 12.8,
+        "cpu50": 1.6,
+        "cpu95": 2.1,
+        "cpuMax": 3.3,
+        "gpuSamples": 0,
+        "gpu50": null,
+        "gpu95": null
+      },
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.01,
+        "distance": 42,
+        "start": 1227,
+        "ready": 1341,
+        "calls": 66,
+        "triangles": 241524,
+        "geometries": 65,
+        "textures": 17,
+        "sectors": 10,
+        "assets": 3,
+        "fps": 95.8,
+        "fpsMin": 69.9,
+        "low1": 73,
+        "frameMean": 10.44,
+        "crossings": [
+          {
+            "index": 1,
+            "meters": 52.14,
+            "prepared": true,
+            "cpu": 3.9,
+            "frame": 14.3
+          }
+        ],
+        "stalls": [],
+        "programs": 23,
+        "meanCalls": 74.7,
+        "meanTriangles": 285369,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 10.4,
+        "frame95": 11.1,
+        "worst": 14.3,
+        "cpu50": 2.2,
+        "cpu95": 2.8,
+        "cpuMax": 4.7,
+        "gpuSamples": 0,
+        "gpu50": null,
+        "gpu95": null
+      },
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.01,
+        "distance": 3420,
+        "start": 2049,
+        "ready": 2112,
+        "calls": 56,
+        "triangles": 381620,
+        "geometries": 47,
+        "textures": 17,
+        "sectors": 10,
+        "assets": 1,
+        "fps": 72.3,
+        "fpsMin": 37.7,
+        "low1": 46.7,
+        "frameMean": 13.84,
+        "crossings": [
+          {
+            "index": 66,
+            "meters": 3424.56,
+            "prepared": true,
+            "cpu": 7.9,
+            "frame": 26.5
+          }
+        ],
+        "stalls": [
+          {
+            "n": 0,
+            "distance": 3424.56,
+            "programs": 0,
+            "cpu": 7.9,
+            "frame": 26.5
+          }
+        ],
+        "programs": 19,
+        "meanCalls": 57.2,
+        "meanTriangles": 393657,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 13.5,
+        "frame95": 16.6,
+        "worst": 26.5,
+        "cpu50": 1.9,
+        "cpu95": 2.8,
+        "cpuMax": 7.9,
+        "gpuSamples": 0,
+        "gpu50": null,
+        "gpu95": null
+      }
+    ],
+    "apres": [
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.01,
+        "distance": 3420,
+        "start": 2597,
+        "ready": 2669,
+        "calls": 57,
+        "triangles": 319484,
+        "geometries": 44,
+        "textures": 18,
+        "sectors": 10,
+        "assets": 1,
+        "fps": 80.2,
+        "fpsMin": 40.3,
+        "low1": 49.3,
+        "frameMean": 12.47,
+        "crossings": [
+          {
+            "index": 66,
+            "meters": 3424.56,
+            "prepared": true,
+            "cpu": 10.9,
+            "frame": 24.8
+          }
+        ],
+        "stalls": [],
+        "programs": 18,
+        "meanCalls": 57.6,
+        "meanTriangles": 336084,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 12.4,
+        "frame95": 14.4,
+        "worst": 24.8,
+        "cpu50": 2.1,
+        "cpu95": 3.2,
+        "cpuMax": 10.9,
+        "gpuSamples": 0,
+        "gpu50": null,
+        "gpu95": null
+      },
+      {
+        "circuit": "forest",
+        "quality": "high",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 110,
+        "weather": "clear",
+        "hour": 7.98,
+        "distance": 1150,
+        "start": 824,
+        "ready": 829,
+        "calls": 44,
+        "triangles": 259106,
+        "geometries": 32,
+        "textures": 16,
+        "sectors": 9,
+        "assets": 0,
+        "fps": 88.2,
+        "fpsMin": 71.9,
+        "low1": 72.3,
+        "frameMean": 11.34,
+        "crossings": [],
+        "stalls": [],
+        "programs": 16,
+        "meanCalls": 45.1,
+        "meanTriangles": 275889,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 11.3,
+        "frame95": 12.2,
+        "worst": 13.9,
+        "cpu50": 1.8,
+        "cpu95": 2.4,
+        "cpuMax": 3.2,
+        "gpuSamples": 0,
+        "gpu50": null,
+        "gpu95": null
+      },
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.01,
+        "distance": 3420,
+        "start": 1992,
+        "ready": 2034,
+        "calls": 57,
+        "triangles": 319484,
+        "geometries": 44,
+        "textures": 18,
+        "sectors": 10,
+        "assets": 1,
+        "fps": 81.5,
+        "fpsMin": 52.6,
+        "low1": 56.7,
+        "frameMean": 12.27,
+        "crossings": [
+          {
+            "index": 66,
+            "meters": 3424.56,
+            "prepared": true,
+            "cpu": 6.1,
+            "frame": 19
+          }
+        ],
+        "stalls": [],
+        "programs": 18,
+        "meanCalls": 57.6,
+        "meanTriangles": 336084,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 12.1,
+        "frame95": 13.3,
+        "worst": 19,
+        "cpu50": 1.9,
+        "cpu95": 2.6,
+        "cpuMax": 6.1,
+        "gpuSamples": 0,
+        "gpu50": null,
+        "gpu95": null
+      },
+      {
+        "circuit": "forest",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 110,
+        "weather": "clear",
+        "hour": 7.98,
+        "distance": 1150,
+        "start": 1130,
+        "ready": 1137,
+        "calls": 38,
+        "triangles": 184836,
+        "geometries": 27,
+        "textures": 16,
+        "sectors": 8,
+        "assets": 0,
+        "fps": 113.3,
+        "fpsMin": 80.6,
+        "low1": 85.2,
+        "frameMean": 8.83,
+        "crossings": [],
+        "stalls": [],
+        "programs": 17,
+        "meanCalls": 38.8,
+        "meanTriangles": 194291,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 8.8,
+        "frame95": 9.4,
+        "worst": 12.4,
+        "cpu50": 1.6,
+        "cpu95": 2.2,
+        "cpuMax": 2.7,
+        "gpuSamples": 0,
+        "gpu50": null,
+        "gpu95": null
+      },
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.01,
+        "distance": 42,
+        "start": 1109,
+        "ready": 1277,
+        "calls": 70,
+        "triangles": 280414,
+        "geometries": 65,
+        "textures": 18,
+        "sectors": 10,
+        "assets": 3,
+        "fps": 101.1,
+        "fpsMin": 65.4,
+        "low1": 69.8,
+        "frameMean": 9.89,
+        "crossings": [
+          {
+            "index": 1,
+            "meters": 52.14,
+            "prepared": true,
+            "cpu": 4.2,
+            "frame": 13.2
+          }
+        ],
+        "stalls": [],
+        "programs": 22,
+        "meanCalls": 76,
+        "meanTriangles": 295337,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 9.8,
+        "frame95": 11.1,
+        "worst": 15.3,
+        "cpu50": 2.1,
+        "cpu95": 3,
+        "cpuMax": 5.3,
+        "gpuSamples": 0,
+        "gpu50": null,
+        "gpu95": null
+      },
+      {
+        "circuit": "riviera",
+        "quality": "medium",
+        "count": 12,
+        "bots": 12,
+        "packed": false,
+        "seconds": 0,
+        "weather": "clear",
+        "hour": 17.01,
+        "distance": 3420,
+        "start": 1946,
+        "ready": 2015,
+        "calls": 57,
+        "triangles": 319484,
+        "geometries": 44,
+        "textures": 18,
+        "sectors": 10,
+        "assets": 1,
+        "fps": 82.4,
+        "fpsMin": 39.4,
+        "low1": 52.2,
+        "frameMean": 12.13,
+        "crossings": [
+          {
+            "index": 66,
+            "meters": 3424.56,
+            "prepared": true,
+            "cpu": 8.3,
+            "frame": 25.4
+          }
+        ],
+        "stalls": [
+          {
+            "n": 0,
+            "distance": 3424.56,
+            "programs": 0,
+            "cpu": 8.3,
+            "frame": 25.4
+          }
+        ],
+        "programs": 18,
+        "meanCalls": 57.6,
+        "meanTriangles": 336084,
+        "buffer": [
+          1280,
+          720
+        ],
+        "frame50": 12,
+        "frame95": 12.8,
+        "worst": 25.4,
+        "cpu50": 1.9,
+        "cpu95": 2.4,
+        "cpuMax": 8.3,
+        "gpuSamples": 0,
+        "gpu50": null,
+        "gpu95": null
+      }
+    ]
+  },
+  "captures": [
+    {
+      "name": "corniche",
+      "quality": "high",
+      "distance": 42,
+      "seconds": 0,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        -1604.5873549110115,
+        11.963012105107133,
+        -37.63021675253307,
+        -0.0659735599020996,
+        0.00422645921561913,
+        0.0002794458812610049,
+        0.9978123813354604,
+        55
+      ],
+      "circuit": "riviera",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "phare",
+      "quality": "high",
+      "distance": 115,
+      "seconds": 0,
+      "view": 2,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        -1591.4888028997755,
+        11.608657060185648,
+        -110.07676479894431,
+        -0.061656627993967,
+        0.3686384316261485,
+        0.02451354349051027,
+        0.9272018405601695,
+        47
+      ],
+      "circuit": "riviera",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "village",
+      "quality": "high",
+      "distance": 270,
+      "seconds": 12,
+      "view": 1,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        -1557.2725354694874,
+        14.563668306233023,
+        -254.53642756465987,
+        -0.08304301634582022,
+        0.017156816027831742,
+        0.0014299053621300065,
+        0.9963972382893433,
+        56
+      ],
+      "circuit": "riviera",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "ferme",
+      "quality": "high",
+      "distance": 356,
+      "seconds": 0,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        -1567.5502260204303,
+        14.312568580396904,
+        -342.29040073049794,
+        -0.06277643329382408,
+        0.04520155531832476,
+        0.0028461324777312538,
+        0.9969994174269259,
+        55
+      ],
+      "circuit": "riviera",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "peloton",
+      "quality": "high",
+      "distance": 561,
+      "seconds": 0,
+      "view": 0,
+      "count": 12,
+      "weather": "clear",
+      "pose": [
+        -1645.632231454373,
+        15.012037246898366,
+        -531.2166648835323,
+        -0.06530830122488683,
+        0.12953539515795454,
+        0.008550501834393976,
+        0.9893848068930371,
+        55
+      ],
+      "circuit": "riviera",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "soleil",
+      "quality": "high",
+      "distance": 3350,
+      "seconds": 56,
+      "view": 1,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        491.71605256594825,
+        18.552365672696983,
+        -1490.2516731220423,
+        -0.06537714386590689,
+        -0.6393622668057631,
+        -0.05469973732293688,
+        0.7641659895479086,
+        56
+      ],
+      "circuit": "riviera",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "pluie",
+      "quality": "high",
+      "distance": 410,
+      "seconds": 240,
+      "view": 0,
+      "count": 0,
+      "weather": "rain",
+      "pose": [
+        -1582.3894059048587,
+        14.59046513395899,
+        -394.15796539034886,
+        -0.0634638768199741,
+        0.12184058978585792,
+        0.007806734694390198,
+        0.9904878908462358,
+        55
+      ],
+      "circuit": "riviera",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "nuit",
+      "quality": "high",
+      "distance": 270,
+      "seconds": 470,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        -1558.153502771901,
+        13.489220704129401,
+        -256.9275794443482,
+        -0.06076844402046867,
+        -0.04946435882560794,
+        -0.003015155933604215,
+        0.9969209508541781,
+        55
+      ],
+      "circuit": "riviera",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "lac",
+      "quality": "high",
+      "distance": 25,
+      "seconds": 0,
+      "view": 1,
+      "count": 0,
+      "weather": "mist",
+      "pose": [
+        -1382.30571793797,
+        324.3182069039463,
+        -18.410082218904062,
+        -0.08078646298986313,
+        0.09971715697140911,
+        0.008123239122775714,
+        0.9916975592332982,
+        56
+      ],
+      "circuit": "forest",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "foret",
+      "quality": "high",
+      "distance": 1150,
+      "seconds": 110,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        -1056.0004683780467,
+        320.5296096327834,
+        -994.898217601827,
+        -0.0494993134478834,
+        -0.6149205142737474,
+        -0.038721386056551996,
+        0.7860809330821844,
+        55
+      ],
+      "circuit": "forest",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "sous-bois",
+      "quality": "high",
+      "distance": 2500,
+      "seconds": 115,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        27.802076116771286,
+        359.5208488450504,
+        -1330.5755773549145,
+        0.01609562964794607,
+        0.9467741347375728,
+        0.04793589056418519,
+        -0.31790221593121226,
+        55
+      ],
+      "circuit": "forest",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "erables",
+      "quality": "high",
+      "distance": 4371,
+      "seconds": 117,
+      "view": 3,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        1487.4986588759143,
+        390.8145549938918,
+        -708.7978096322686,
+        -0.0002121937185789703,
+        0.9997766605076734,
+        0.017116000028480103,
+        0.012394620646680761,
+        60
+      ],
+      "circuit": "forest",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "bois",
+      "quality": "high",
+      "distance": 5125,
+      "seconds": 125,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        985.4416214436512,
+        372.8765517987498,
+        -393.67411970413394,
+        -0.03453847389182754,
+        0.9104108808766342,
+        0.07766307553820384,
+        0.4048796963304059,
+        55
+      ],
+      "circuit": "forest",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "alpages",
+      "quality": "high",
+      "distance": 1345,
+      "seconds": 0,
+      "view": 1,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        394.70216050603983,
+        1453.4668728906968,
+        -1056.0358581465923,
+        0.005769644565957348,
+        0.9921173394178189,
+        0.04985126632599602,
+        -0.11482485477363072,
+        56
+      ],
+      "circuit": "alpine",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "aiguilles",
+      "quality": "high",
+      "distance": 7550,
+      "seconds": 0,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        1326.803693496383,
+        1953.7264001474953,
+        -286.34345143164717,
+        -0.04745887939833165,
+        -0.31754030344174866,
+        -0.0159148234181649,
+        0.9469226625506149,
+        55
+      ],
+      "circuit": "alpine",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "neige",
+      "quality": "high",
+      "distance": 7300,
+      "seconds": 173,
+      "view": 0,
+      "count": 0,
+      "weather": "snow",
+      "pose": [
+        1261.662759528196,
+        1945.1263515717212,
+        -46.03532863466815,
+        -0.04430474954037382,
+        -0.23806696749187103,
+        -0.010871727114149922,
+        0.9701767950775492,
+        55
+      ],
+      "circuit": "alpine",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "pinede",
+      "quality": "high",
+      "distance": 1040,
+      "seconds": 0,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        -1292.1842276053435,
+        23.082508566663005,
+        -650.7316813075594,
+        -0.03480882876483628,
+        -0.7895572526385657,
+        -0.044978654748126415,
+        0.6110356870616555,
+        55
+      ],
+      "circuit": "riviera",
+      "mask": 15,
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "lavandes",
+      "quality": "high",
+      "distance": 3420,
+      "seconds": 0,
+      "view": 1,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        440.33856366457724,
+        23.710704065356033,
+        -1115.3815715575206,
+        -0.0005359426129619658,
+        0.9969453805725766,
+        0.07779751200208022,
+        0.006867899737335318,
+        56
+      ],
+      "circuit": "riviera",
+      "mask": 15,
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "bles",
+      "quality": "high",
+      "distance": 6110,
+      "seconds": 0,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        1353.34117669786,
+        16.332545392715772,
+        46.80522898375396,
+        -0.034320411307490986,
+        0.7592970136359202,
+        0.04017819074647252,
+        0.6485953032820991,
+        55
+      ],
+      "circuit": "riviera",
+      "mask": 15,
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "gorges",
+      "quality": "high",
+      "distance": 9410,
+      "seconds": 0,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        -249.50721423653468,
+        28.654451914348424,
+        882.7001722041769,
+        -0.06297535324642575,
+        0.4335227537509366,
+        0.030387876418501637,
+        0.898425680749647,
+        55
+      ],
+      "circuit": "riviera",
+      "mask": 15,
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "bedoin",
+      "quality": "high",
+      "distance": 90,
+      "seconds": 0,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        82.9559322117385,
+        2.475231858009436,
+        22.926435249253316,
+        -0.03317091528263371,
+        -0.8302886954874475,
+        -0.04970293509632379,
+        0.5541209171001178,
+        55
+      ],
+      "circuit": "mont-ventoux-bedoin",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "ventoux",
+      "quality": "high",
+      "distance": 19000,
+      "seconds": 0,
+      "view": 1,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        8999.403487604044,
+        1386.2813776962898,
+        -4971.648900576924,
+        -0.050320781776874185,
+        0.5280973325190124,
+        0.03137047325662012,
+        0.8471109252720824,
+        56
+      ],
+      "circuit": "mont-ventoux-bedoin",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "corniche",
+      "quality": "medium",
+      "distance": 42,
+      "seconds": 0,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        -1604.5873549110115,
+        11.963012105107133,
+        -37.63021675253307,
+        -0.0659735599020996,
+        0.00422645921561913,
+        0.0002794458812610049,
+        0.9978123813354604,
+        55
+      ],
+      "circuit": "riviera",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "peloton",
+      "quality": "medium",
+      "distance": 561,
+      "seconds": 0,
+      "view": 0,
+      "count": 12,
+      "weather": "clear",
+      "pose": [
+        -1645.632231454373,
+        15.012037246898366,
+        -531.2166648835323,
+        -0.06530830122488683,
+        0.12953539515795454,
+        0.008550501834393976,
+        0.9893848068930371,
+        55
+      ],
+      "circuit": "riviera",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "foret",
+      "quality": "medium",
+      "distance": 1150,
+      "seconds": 110,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        -1056.0004683780467,
+        320.5296096327834,
+        -994.898217601827,
+        -0.0494993134478834,
+        -0.6149205142737474,
+        -0.038721386056551996,
+        0.7860809330821844,
+        55
+      ],
+      "circuit": "forest",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "aiguilles",
+      "quality": "medium",
+      "distance": 7550,
+      "seconds": 0,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        1326.803693496383,
+        1953.7264001474953,
+        -286.34345143164717,
+        -0.04745887939833165,
+        -0.31754030344174866,
+        -0.0159148234181649,
+        0.9469226625506149,
+        55
+      ],
+      "circuit": "alpine",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "neige",
+      "quality": "medium",
+      "distance": 7300,
+      "seconds": 173,
+      "view": 0,
+      "count": 0,
+      "weather": "snow",
+      "pose": [
+        1261.662759528196,
+        1945.1263515717212,
+        -46.03532863466815,
+        -0.04430474954037382,
+        -0.23806696749187103,
+        -0.010871727114149922,
+        0.9701767950775492,
+        55
+      ],
+      "circuit": "alpine",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "lavandes",
+      "quality": "medium",
+      "distance": 3420,
+      "seconds": 0,
+      "view": 1,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        440.33856366457724,
+        23.710704065356033,
+        -1115.3815715575206,
+        -0.0005359426129619658,
+        0.9969453805725766,
+        0.07779751200208022,
+        0.006867899737335318,
+        56
+      ],
+      "circuit": "riviera",
+      "mask": 15,
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "bles",
+      "quality": "medium",
+      "distance": 6110,
+      "seconds": 0,
+      "view": 0,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        1353.34117669786,
+        16.332545392715772,
+        46.80522898375396,
+        -0.034320411307490986,
+        0.7592970136359202,
+        0.04017819074647252,
+        0.6485953032820991,
+        55
+      ],
+      "circuit": "riviera",
+      "mask": 15,
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "ventoux",
+      "quality": "medium",
+      "distance": 19000,
+      "seconds": 0,
+      "view": 1,
+      "count": 0,
+      "weather": "clear",
+      "pose": [
+        8999.403487604044,
+        1386.2813776962898,
+        -4971.648900576924,
+        -0.050320781776874185,
+        0.5280973325190124,
+        0.03137047325662012,
+        0.8471109252720824,
+        56
+      ],
+      "circuit": "mont-ventoux-bedoin",
+      "size": [
+        1280,
+        720
+      ]
+    }
+  ]
+}

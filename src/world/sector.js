@@ -1,5 +1,6 @@
 import { Float32BufferAttribute, Uint8BufferAttribute } from 'three'
 import { randomSeed } from '../math.js'
+import { NatureBatch, windMargin } from './nature.js'
 import { Batch } from './geometry.js'
 import { house } from './architecture.js'
 import { buildAsphalt, shoulder } from './road.js'
@@ -13,7 +14,7 @@ import { crowdSector } from './crowd.js'
 export function buildSector(route, index, span, high, placements = []) {
   const from = index * span, to = from + span
   const rand = randomSeed(index * 15113 + 7453)
-  const nature = new Batch()
+  const nature = new NatureBatch()
   const solid = new Batch()
   const stone = new Batch({ uv: true })
   const surface = route.surfaceAt?.((from + to) / 2) ?? 'asphalt'
@@ -26,6 +27,9 @@ export function buildSector(route, index, span, high, placements = []) {
   }
   const decorate = route.id === 'riviera' ? coastSector : highlandSector
   decorate({ route, from, to, index, rand, nature, solid, stone, high, placements })
+  for (const item of placements) {
+    if (item.height > 2) nature.anchor(item.position, item.farmhouse ? 6 : item.height * .56)
+  }
   const crowd = new Batch()
   const terrain = route.id === 'riviera' ? coastGround : highlandGround
   const wave = route.branchAt?.((from + to) / 2) ? [] : crowdSector({ route, from, to, index, high, crowd, solid, nature, placements, ground: (s, side, w) => terrain(route, s, side, w) })
@@ -55,6 +59,7 @@ export function buildSector(route, index, span, high, placements = []) {
       geometry.setAttribute('tier', new Uint8BufferAttribute(tiers, 1))
     }
     geometry.computeBoundingSphere()
+    if (kind === 'nature') geometry.boundingSphere.radius += windMargin
     meshes[kind] = geometry
   }
   return meshes

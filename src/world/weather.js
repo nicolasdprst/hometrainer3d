@@ -2,6 +2,7 @@ import {
   Color, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial,
   Vector2, Vector3,
 } from 'three'
+import { regions } from './palettes.js'
 import { mix, randomSeed, TAU } from '../math.js'
 
 const times = {
@@ -45,44 +46,51 @@ function palette(value, encoded = false) {
 
 const param = value => ({ value })
 
-export function atmosphereUniforms(clouds) {
+export function atmosphereUniforms(clouds, biome, high) {
+  const region = regions[biome] ?? regions.riviera
   return {
     uSkyLow: param(new Color()), uSkyHigh: param(new Color()), uSkyTop: param(new Color()),
     uMist: param(new Color()), uCloudColor: param(new Color()), uRock: param(new Color()),
-    uWater: param(new Color()), uHalo: param(new Color()), uSun: param(new Vector3()),
+    uWater: param(new Color()), uWaterline: param(new Color()), uHalo: param(new Color()), uSun: param(new Vector3()),
     uClock: param(0), uOvercast: param(0), uNight: param(0), uRain: param(0),
-    uSnow: param(0), uHaze: param(0), uNoise: param(clouds), uPixel: param(new Vector2()),
+    uSnow: param(0), uHaze: param(0), uNoise: param(clouds), uDetail: param(Number(high)),
+    uObserver: param(new Vector3()), uFill: param(new Vector3()), uFillLight: param(new Color()),
+    uAltitude: param(new Vector2(...region.altitude)), uLagoon: param(new Color()),
   }
+}
+
+function blend(target, light, key, encoded = false) {
+  return target.copy(palette(times[light.from][key], encoded))
+    .lerp(palette(times[light.to][key], encoded), light.t)
+}
+
+function scalar(light, key) {
+  return mix(times[light.from][key], times[light.to][key], light.t)
 }
 
 export function applyWeather(atmosphere, sky) {
   const { biome, uniforms: u, ambient, sun, scene, high } = atmosphere
   const { hour, light, night, day, cover, direct, bounce, density, haze, rain, snow } = sky
-  const a = times[light.from], b = times[light.to]
-  const forest = biome === 'forest', alpine = biome === 'alpine'
-  const color = (target, key, encoded = false) =>
-    target.copy(palette(a[key], encoded)).lerp(palette(b[key], encoded), light.t)
-  const scalar = key => mix(a[key], b[key], light.t)
-  color(sun.color, 'light')
-  if (forest || alpine) sun.color.lerp(palette(forest ? 0xffda98 : 0xfff4e3), day)
+  const region = regions[biome] ?? regions.riviera
+  const forest = biome === 'forest'
+  const clear = day * (1 - cover)
+  // L'hémisphère reste diffus. La seconde direction, évaluée en GLSL,
+  // colore les plans dans l'ombre sans seconde carte ni lobe GGX.
+  blend(sun.color, light, 'light').lerp(palette(region.key), day)
   sun.color.lerp(palette(0xe1ebff), cover * .78 * (1 - night))
-  sun.intensity = scalar('direct') * direct * (forest ? 1.16 : 1)
-  color(ambient.color, 'ambient').lerp(palette(0xd4e5f7), cover * .58 * (1 - night))
-  color(ambient.groundColor, 'ground')
-  ambient.intensity = scalar('indirect') * bounce * (forest ? 1.11 : 1)
-  if (biome === 'riviera') {
-    const clear = day * (1 - cover)
-    sun.color.lerp(palette(0xffe6c6), .28 * clear)
-    sun.intensity *= 1 + .11 * clear
-    ambient.color.lerp(palette(0xc5deff), .42 * clear)
-    ambient.groundColor.lerp(palette(0xd0ab83), .38 * clear)
-    ambient.intensity *= 1 + .1 * clear
-  }
+  sun.intensity = scalar(light, 'direct') * direct * (1 + .16 * clear)
+  blend(ambient.color, light, 'ambient').lerp(palette(region.sky), day)
+    .lerp(palette(0xd4e5f7), cover * .58 * (1 - night))
+  blend(ambient.groundColor, light, 'ground').lerp(palette(region.bounce), day)
+  ambient.intensity = scalar(light, 'indirect') * bounce * (.83 + .12 * cover)
+  u.uFillLight.value.copy(palette(region.fill)).multiplyScalar((.26 - .17 * cover) * (1 - .8 * night))
   // Trajectoire continue au passage de minuit. Les astres rasent
   // l'horizon matin et soir, les ombres s'allongent progressivement.
-  const azimuth = TAU * (hour - 18.5) / 24 - .34
-  const elevation = .148 + .84 * Math.sin(TAU * (hour - 6.15) / 24) ** 2
+  const azimuth = TAU * (hour - 18.5) / 24 - .205
+  const elevation = .15 + .85 * Math.sin(TAU * (hour - 6.15) / 24) ** 2
   u.uSun.value.set(Math.sin(azimuth), elevation, -Math.cos(azimuth)).normalize()
+  const { x, z } = u.uSun.value
+  u.uFill.value.set(-x + z * .68, .47, -z - x * .68).normalize()
   u.uOvercast.value = cover
   u.uNight.value = night
   u.uRain.value = rain
@@ -91,26 +99,28 @@ export function applyWeather(atmosphere, sky) {
   const { fog, skyTint } = atmosphere
   fog.copy(palette(0xd6e0e6)).lerp(palette(0xc7d6e5), snow)
     .lerp(palette(0x8c9fad), rain).lerp(palette(0x2a3956), night)
-  color(scene.fog.color, 'fog')
-  if (biome === 'riviera') scene.fog.color.lerp(palette(0xacc9dc), .37 * day)
-  if (forest) scene.fog.color.lerp(palette(0xf3dbb6), day)
+  blend(scene.fog.color, light, 'fog').lerp(palette(region.mist), day)
   scene.fog.color.lerp(fog, Math.max(haze * .91, cover))
   scene.fog.density = Math.max(density, (forest ? .008 : .0043) * (high ? 1 : 1.41))
   u.uMist.value.copy(scene.fog.color).convertLinearToSRGB()
   fog.convertLinearToSRGB()
   skyTint.copy(palette(0xb4c9d7, true)).lerp(palette(0x738da3, true), rain)
     .lerp(palette(0x283450, true), night)
-  color(u.uSkyLow.value, 'low', true).lerp(fog, cover)
-  color(u.uSkyHigh.value, 'high', true).lerp(skyTint, cover)
-  color(u.uSkyTop.value, 'top', true).lerp(skyTint, cover * .79)
-  color(u.uCloudColor.value, 'cloud', true).lerp(fog, cover * .76)
-  color(u.uWater.value, 'water', true)
-  if (forest) u.uWater.value.lerp(palette(0x327678, true), day)
+  blend(u.uSkyLow.value, light, 'low', true).lerp(palette(region.horizon, true), day).lerp(fog, cover)
+  blend(u.uSkyHigh.value, light, 'high', true).lerp(palette(region.blue, true), day).lerp(skyTint, cover)
+  blend(u.uSkyTop.value, light, 'top', true).lerp(palette(region.zenith, true), day).lerp(skyTint, cover * .79)
+  blend(u.uCloudColor.value, light, 'cloud', true).lerp(fog, cover * .76)
+  blend(u.uWater.value, light, 'water', true).lerp(palette(region.water ?? times.day.water, true), day)
   u.uWater.value.lerp(palette(0x52798c, true), cover * (1 - night)).lerp(palette(0x162338, true), cover * night)
-  color(u.uHalo.value, 'halo', true)
-  color(u.uRock.value, 'peaks', true)
+  // La crête et son reflet partagent une couleur à la ligne d'eau.
+  const reflection = forest ? .54 : biome === 'riviera' ? .22 : 0
+  u.uWaterline.value.copy(u.uMist.value).lerp(u.uWater.value, reflection * (1 - haze))
+  u.uLagoon.value.copy(u.uWater.value).lerp(palette(region.lagoon ?? times.day.water, true),
+    (1 - night) * (1 - .76 * cover) * (.44 + .56 * day))
+  blend(u.uHalo.value, light, 'halo', true)
+  blend(u.uRock.value, light, 'peaks', true)
   atmosphere.fall.visible = rain + snow > .005
-  sun.shadow.radius = 1.12 + .66 * Math.max(cover, night)
+  sun.shadow.radius = (high ? 1.68 : 1.22) + .82 * Math.max(cover, night)
 }
 
 // Un seul dessin instancié. La particule tombe en coordonnées monde, avec

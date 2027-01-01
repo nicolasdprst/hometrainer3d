@@ -1,6 +1,7 @@
+import { coast } from './palettes.js'
 import { clamp, mix, TAU, randomSeed } from '../math.js'
 import { inlandSector } from './inland.js'
-import { point, tint } from './geometry.js'
+import { lerp, point, tint } from './geometry.js'
 import { chevron, parapet, rail, reflector } from './road.js'
 import { biome, pennants, terrace, promenade } from './biome.js'
 import { farmPlot, plantRiviera, surface } from './riviera.js'
@@ -8,11 +9,7 @@ import { keepClear } from './crowd.js'
 import { boulder, clump, cypress, grasses, pick, shrub, stonePine } from './vegetation.js'
 import { belvedere, house, lampPost, lighthouse, palmTree, pier, romanArch, sailboat, watchtower } from './architecture.js'
 
-const limestone = [0xc79f76, 0xd4ae89, 0xb69b87, 0xe9c69e, 0xd4b795]
-const meadow = [0x999958, 0xb4a970, 0xb8ab6e, 0x859058]
-const rock = [0x857a71, 0xb9a892, 0xd4ba9e, 0x9a8673]
-const fields = [0x87945d, 0x849b62, 0xc5a153]
-const olive = [0x687d53, 0x7a885b, 0x788352, 0x979660]
+const { limestone, meadow, rock, fields, olive, ridge } = coast
 
 function relief(route, s) {
   const phase = TAU * s / route.length
@@ -46,6 +43,12 @@ function edge(route, s) {
     point(p, 179, 28 + Math.sin(phase * 47) * 12),
   ]
   return { left, right, cliff }
+}
+
+export function coastShore(route, s) {
+  if (route.branchAt?.(s)) return null
+  const { left } = edge(route, s)
+  return lerp(left[3], left[4], left[3][1] / (left[3][1] - left[4][1]))
 }
 
 export function coastGround(route, s, side, w) {
@@ -97,14 +100,14 @@ export function coastSector(context) {
     rows.push(next.right)
     for (let j = 0; j < next.left.length - 1; j++) {
       const col = pick(j === 0 ? meadow : j === 3 ? limestone : [0xbbada2, 0xbfb1a5, 0xc0ad98], rand)
-      nature.quad(previous.left[j], next.left[j], next.left[j + 1], previous.left[j + 1], col)
+      nature.ground(previous.left[j], next.left[j], next.left[j + 1], previous.left[j + 1], col)
     }
     for (let j = 0; j < next.right.length - 1; j++) {
       const field = farm && i > 1 && i < count && (j === 1 || j === 2)
-      const palette = j === 0 ? meadow : j >= 4 ? [0x67864d, 0x658449, 0x64804e] : cliff > .54 ? limestone : olive
+      const palette = j === 0 ? meadow : j >= 4 ? ridge : cliff > .54 ? limestone : olive
       const col = field ? fields[index % 3] : village && j < 3 ? 0xcab28e
         : clearing && j < 3 ? 0x889356 : pick(palette, rand)
-      nature.quad(previous.right[j], next.right[j], next.right[j + 1], previous.right[j + 1],
+      nature.ground(previous.right[j], next.right[j], next.right[j + 1], previous.right[j + 1],
         tint(col, 0.91), tint(col, 1.11))
     }
     previous = next
@@ -187,6 +190,7 @@ export function coastSector(context) {
     for (let i = 0; i < 3; i++) {
       const p = route.at(mix(from, to, (i + .5) / 3))
       const offset = i === 1 ? 13.7 : 11.6
+      nature.anchor(point(p, offset, .55), 6.8)
       house(solid, rand, p, offset, .55)
       if (i !== 1) promenade(solid, nature, grove, p, offset, .55)
       for (const side of [-1, 1]) {

@@ -149,10 +149,12 @@ export class RiderPose {
     head.rotation.set(-.08 + .22 * coast - .09 * strain * strain - .106 * sprint - .24 * lower + .19 * sip + .017 * breath,
       clamp(-road.curve * speed * 1.8, -.33, .33) + .28 * lift + .026 * Math.sin(time * 1.71) + 1.05 * glance,
       -.75 * rock - .22 * lean + .053 * sip, 'YXZ')
+    // Stabiliser le regard pendant la comparaison des visages dans le vestiaire.
+    if (rider.portrait) head.rotation.set(-.055, 0, 0)
     if (this.detail) {
       // Le point supérieur du bidon rejoint la bouche. La main, elle,
       // reste sur le corps du bidon pendant sa sortie et son retour.
-      nozzle.set(0, -.051, -.099).applyQuaternion(head.quaternion).add(head.position)
+      nozzle.set(0, -.045, -.094).applyQuaternion(head.quaternion).add(head.position)
       bottle.rotation.set(mix(CAGE_ANGLE, 1.32 + .55 * sip, lift), .16 * sip, -.38 * sip, 'YXZ')
       direction.set(0, .112, 0).applyQuaternion(bottle.quaternion)
       bottle.position.fromArray(this.cage).lerp(nozzle.sub(direction), lift)

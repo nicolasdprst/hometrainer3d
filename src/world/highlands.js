@@ -1,18 +1,22 @@
+import { country, mountain } from './palettes.js'
 import { TAU, clamp, mix } from '../math.js'
 import { point, up, tint } from './geometry.js'
 import { rail, reflector, chevron } from './road.js'
-import { around, pick, clump, grasses, boulder, shrub } from './vegetation.js'
+import { around, pick, clump, grasses, boulder, shrub, mound } from './vegetation.js'
 import { keepClear } from './crowd.js'
 import { house } from './architecture.js'
 
 const BANDS = { alpine: [4.46, 5.86, 8, 13, 21, 28, 35, 42], forest: [4.46, 6.5, 11, 19, 31, 43, 53] }
-const autumn = [0xe29b2f, 0xd46528, 0xcd4b24, 0xffc33b, 0x9eae39, 0x718936]
-const green = [0x345d43, 0x315845, 0x476c4a, 0x244d40]
-const rock = [0x827e7e, 0x726f76, 0x8e8881, 0x98989e]
+const { autumn } = country
+const { green, rock } = mountain
 
 function fir(b, rand, p, h, snow) {
+  b.anchor(p, h * .38)
+  const trunk = b.count
   const shade = pick(green, rand)
   b.tube(up(p, -h * 0.39), up(p, h * 0.73), h * 0.023, 0x543b32, 6, h * 0.008)
+  b.mark(trunk, 3)
+  const start = b.count
   for (let i = 0; i < 4; i++) {
     b.tier = i === 1 ? 1 : 0
     const y = h * (0.13 + i * 0.16)
@@ -24,13 +28,17 @@ function fir(b, rand, p, h, snow) {
     ], shade, 7, { noise: () => 0.77 + rand() * 0.44, twist: i })
   }
   b.tier = 0
+  b.leaves(start, p[1], h, snow ? 66 : 151)
 }
 
 function maple(b, rand, p, h, detailed) {
+  b.anchor(p, h * .34)
   const crown = up(p, h * 0.76)
   const tone = pick(autumn, rand)
   const trunk = pick([0x523b2e, 0x654332, 0x654334, 0x978779], rand)
+  const start = b.count
   b.tube(up(p, -h * 0.31), crown, h * 0.025, trunk, 7, h * 0.009)
+  b.mark(start, 3)
   const n = detailed ? 6 : 3
   for (let i = 0; i < n; i++) {
     b.tier = i === 0 ? 0 : (i % 2 ? 1 : 2)
@@ -65,6 +73,19 @@ function slope(route, s, p, side, w, alpine) {
   return mix(height, Math.min(height, 313 - p.y), taper * taper)
 }
 
+export function lakeShore(route, s, level) {
+  const p = route.at(s)
+  let a = BANDS.forest[0], y = p.y + slope(route, s, p, -1, a, false)
+  for (let i = 1; i < BANDS.forest.length; i++) {
+    const b = BANDS.forest[i]
+    const next = p.y + slope(route, s, p, -1, b, false)
+    if (next <= level) return point(p, -mix(a, b, (y-level)/(y-next)), level - p.y)
+    a = b
+    y = next
+  }
+  return null
+}
+
 export function highlandGround(route, s, side, w) {
   const p = route.at(s), alpine = route.id === 'alpine'
   const bands = BANDS[alpine ? 'alpine' : 'forest']
@@ -88,9 +109,9 @@ export function highlandSector({ route, from, to, index, rand, nature, solid, hi
       const lakeside = !alpine && side < 0 && p.y < 327
       for (let j = 0; j < bands.length - 1; j++) {
         const w = bands[j], z = bands[j + 1]
-        const base = alpine ? (snow ? (j > 1 ? 0xe7f0f9 : 0xb9c2c7) : j > 1 && side > 0 ? 0x8b8886 : 0x98a151)
-          : j < 1 ? 0x948047 : 0x72803e
-        nature.quad(at(p, s, side, w), at(q, s + step, side, w),
+        const base = alpine ? (snow ? (j > 1 ? 0xe7f0f9 : 0xb9c2c7) : j > 1 && side > 0 ? 0x9593a0 : 0x93af56)
+          : j < 1 ? 0xb38a51 : 0x7d9046
+        nature.ground(at(p, s, side, w), at(q, s + step, side, w),
           at(q, s + step, side, z), at(p, s, side, z), tint(base, 0.82 + rand() * 0.26), base)
       }
       if ((alpine && side < 0) || lakeside) rail(solid, p, q, side, !alpine)
@@ -102,7 +123,7 @@ export function highlandSector({ route, from, to, index, rand, nature, solid, hi
       const busy = keepClear(route, s)
       if (snow && !busy) {
         const size = 0.63 + 1.19 * rand()
-        clump(nature, rand, at(p, s, side, 5.73, -0.32), size, size * 0.63, size * 1.38, 0xe6f1ff)
+        mound(nature, rand, at(p, s, side, 5.73, -0.32), size, size * 0.63, size * 1.38, 0xe6f1ff)
       } else if (!snow) {
         for (let k = 0; k < (high ? 5 : 2); k++) {
           const dist = s + rand() * step
@@ -134,6 +155,7 @@ export function highlandSector({ route, from, to, index, rand, nature, solid, hi
     }
     if (cabin) {
       const mid = (from + to) / 2, p = route.at(mid)
+      nature.anchor(at(p, mid, 1, 11), 7)
       house(solid, rand, p, 11, slope(route, mid, p, 1, 11, alpine) + 0.17, 'chalet')
     }
   }

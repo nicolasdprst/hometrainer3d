@@ -71,7 +71,7 @@ export class Hud {
           <div class="conditions-line"><span data-value="weather"></span><span data-value="clock" aria-label="Heure sur le circuit"></span></div>
           <div class="map-wrap"></div>
           <div class="map-stats">
-            <span>Tour <b data-value="lap"></b></span>
+            <span>${ride.route.isLoop ? "Tour" : ""} <b data-value="lap"></b></span>
             <strong>${icon('TrendingUp')}<span data-value="slope"></span><span class="percent">%</span></strong>
           </div>
           ${profile(ride.route, true)}
@@ -183,7 +183,12 @@ export class Hud {
     setText(fields.gain, number(gain))
     setText(fields.slope, slope(rider.road.grade))
     setText(fields.time, duration(time))
-    setText(fields.lap, 1 + Math.floor(rider.distance / route.length))
+    setText(fields.lap, route.isLoop ? 1 + Math.floor(rider.distance / route.length)
+      : Math.floor(100 * rider.distance / route.length) + ' %')
+    if (route.landmarks) {
+      const mark = route.landmarks.findLast(m => rider.distance >= m.distanceM)
+      setText(fields.mapTitle, mark.name + ' · ' + number(rider.road.altitude) + ' m')
+    }
     fields.draft.parentElement.hidden = rider.draft < 0.035
     if (rider.draft >= 0.035) {
       const gainKmh = rider.speed * 3.6 * (1 - (1 - rider.draft) ** (1 / 3))
@@ -264,10 +269,11 @@ export class Hud {
   }
 
   updateLeaderboard(rider) {
-    const length = this.ride.route.length
+    const length = this.ride.route.isLoop ? this.ride.route.length : Infinity
     // Deux voisins de chaque côté, dans l’ordre initial en cas d’égalité.
     const ahead = [], behind = []
     for (const bot of this.ride.bots) {
+      if (bot.finished) continue
       const delta = gap(rider.distance, bot.distance, length)
       const pair = delta >= 0 ? ahead : behind
       const meters = Math.abs(delta)

@@ -1,23 +1,19 @@
-import { Box3, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Vector3 } from 'three'
+import { models as palette } from './palettes.js'
+import { windMargin } from './nature.js'
+import { Box3, Color, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Uint8BufferAttribute, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { finishMaterial } from './finish.js'
 import { EnvironmentActors, disposeActors } from './environmentActors.js'
 
 const base = (import.meta.env?.BASE_URL ?? '/') + 'col-assets/'
-const palette = {
-  Green: 0x68805a, DarkGreen: 0x385d4c, Green_Tree: 0x839653, DarkGreen_Tree: 0x526c42,
-  RoofTiles: 0xae593d, RoofTiles_Red: 0xae593d, Windows: 0x224055,
-  Beige: 0xf1cf9f, Plaster: 0xffe1b4, Stone_Light: 0xb5ab96,
-  DarkRed: 0xcc4934, Yellow: 0xefca79,
-}
 
 // Les GLB sélectionnés utilisent des aplats sans textures. Une couleur par
 // sommet permet de dessiner toutes les primitives compatibles en un appel.
 function prepare({ scene, animations }, path, uniforms, range) {
-  const kind = path.includes('Wheat_') ? 'wheat'
-    : /animals|spectators/.test(path) ? 'actor'
+  const kind = /animals|spectators/.test(path) ? 'actor'
     : /vegetation|agriculture/.test(path) ? 'foliage' : 'solid'
+  const plants = kind === 'foliage'
   let material
   scene.updateMatrixWorld(true)
   const parts = [], skins = []
@@ -32,6 +28,11 @@ function prepare({ scene, animations }, path, uniforms, range) {
       material = mesh.material.clone()
       material.vertexColors = true
       material.color.setHex(0xffffff)
+      if (plants) {
+        material.roughness = .89
+        // Même face d'ombre pour les feuilles ouvertes et les houppiers fermés.
+        material.shadowSide = DoubleSide
+      }
       if (uniforms) finishMaterial(material, kind, uniforms, range)
     }
     const color = palette[mesh.material.name] ? new Color(palette[mesh.material.name]) : mesh.material.color
@@ -44,6 +45,12 @@ function prepare({ scene, animations }, path, uniforms, range) {
         rgb[i + 1] *= original.getY(i / 3)
         rgb[i + 2] *= original.getZ(i / 3)
       }
+    }
+    if (plants) {
+      // Ne pas entraîner le tronc dans le mouvement de la canopée.
+      const surface = new Uint8BufferAttribute(g.attributes.position.count, 1)
+      if (mesh.material.name === 'Wood') surface.array.fill(3)
+      g.setAttribute('surface', surface)
     }
     g.setAttribute('color', new Float32BufferAttribute(rgb, 3))
     parts.push(g)
@@ -69,12 +76,14 @@ function prepare({ scene, animations }, path, uniforms, range) {
     return { scene: root, geometry, material, clips, pool: [] }
   }
   geometry.translate(-center.x, -box.min.y, -center.z).scale(scale, scale, scale)
-  if (kind === 'foliage') {
-    const { color, position } = geometry.attributes
-    for (let i = 0; i < color.count; i++) {
-      const k = .64 + .57 * position.getY(i)
-      color.setXYZ(i, k * color.getX(i), k * color.getY(i), k * color.getZ(i))
-    }
+  const { color, position, surface } = geometry.attributes
+  for (let i = 0; i < color.count; i++) {
+    const t = position.getY(i)
+    // Occlusion des fondations, gradation plus chaude en tête des houppiers.
+    const k = plants ? .59 + .64 * t : .69 + .31 * Math.min(1, t * 5)
+    color.setXYZ(i, k * color.getX(i) * (plants ? .9 + .24*t : 1),
+      k * color.getY(i), k * color.getZ(i) * (plants ? 1.15 - .24*t : 1))
+    if (plants && surface.getX(i) !== 3) surface.setX(i, 4 + Math.round(193 * t * t))
   }
   return { geometry, material }
 }
@@ -84,16 +93,16 @@ function instantiate(batch, geometry, material) {
   mesh.name = batch.id
   mesh.receiveShadow = true
   const transform = new Matrix4(), scale = new Vector3()
+  const tint = new Color()
   const width = batch.id === 'crops_pack/Wheat_4' ? 2.8 : 1
   batch.items.forEach(({ position, yaw, height, spread = width }, i) => {
     transform.makeRotationY(yaw).scale(scale.set(height * spread, height, height * spread))
     if (batch.id.startsWith('nature_pack/') || batch.id.startsWith('crops_pack/')) {
-      const tone = .96 + .09 * Math.sin(position[0] * 5 + position[2])
-      mesh.setColorAt(i, new Color(tone, .98 * tone, .9 * tone))
+      const hue = Math.sin(position[0] * 5 + position[2])
+      mesh.setColorAt(i, tint.setRGB(1 + .19*hue, 1 + .075*hue, .98 - .14*hue))
     }
     mesh.setMatrixAt(i, transform.setPosition(...position))
   })
-  mesh.computeBoundingSphere()
   return mesh
 }
 
@@ -204,6 +213,7 @@ export class Environment {
     const model = await this.load(path, batch.fadeRange)
     if (!model || !group.parent || batch.near !== near) return
     if (model.scene) {
+      this.warm(model, model.scene)
       batch.template = model
       if (batch.ahead > -12) this.actors.show(batch, group, high)
       return
@@ -213,17 +223,29 @@ export class Environment {
       batch.mesh.geometry = geometry
       batch.mesh.material = model.material
       batch.mesh.count = batch.items.length
-      batch.mesh.computeBoundingSphere()
-      batch.mesh.count = batch.count
     } else {
       batch.mesh = instantiate(batch, geometry, model.material)
       batch.mesh.castShadow = high && batch.distance < 30 && batch.items[0].height > 2
-      batch.mesh.count = batch.count
       batch.mesh.visible = batch.visible
       if (batch.fallback) batch.fallback.visible = !batch.visible
       group.add(batch.mesh)
     }
+    batch.mesh.computeBoundingSphere()
+    if (geometry.attributes.surface) {
+      batch.mesh.customDepthMaterial = this.windDepth
+      batch.mesh.boundingSphere.radius += windMargin
+      if (high && this.warmDepth?.(batch.mesh)) this.warmDepth = null
+    }
+    batch.mesh.count = batch.count
+    this.warm(model, batch.mesh)
     batch.path = path
+  }
+
+  // Profiter du préchargement du GLB pour lier le programme hors champ.
+  warm(model, object) {
+    if (!this.precompile || model.compiling) return
+    model.compiling = true
+    this.precompile(object)
   }
 
   async ready() {

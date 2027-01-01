@@ -1,23 +1,43 @@
-import { BIKE_MODELS, SLOTS, equippedItem, isOwned, resolveKit } from '../customization/catalog.js'
+import { BIKE_MODELS, PORTRAIT, SLOTS, equippedItem, isOwned, resolveKit } from '../customization/catalog.js'
 import { loadLook, saveLook } from '../customization/inventory.js'
 
 const hex = color => '#' + color.toString(16).padStart(6, '0')
 
 export function mountWardrobe(parent, kg) {
   const look = loadLook()
-  let slot = 'jersey', room, gone = false
+  let slot = 'jersey', part = 'face', room, gone = false
+  let selectedView = 'full'
   const el = document.createElement('aside')
   el.className = 'wardrobe'
   el.setAttribute('aria-label', 'Mon cycliste')
   el.innerHTML = `<canvas tabindex="0" aria-label="Aperçu du cycliste, flèches pour tourner"></canvas>
+    <div class="portrait-views" role="group" aria-label="Angle de vue" hidden>
+      <button data-view="front">Face</button><button data-view="side">Profil</button>
+      <button data-view="rear">Dos</button><button data-view="full">Ensemble</button>
+    </div>
     <div class="wardrobe-panel"><div class="slots"></div>
+      <div class="portrait-parts" role="group" aria-label="Personnalisation du visage" hidden></div>
       <div class="bike-models" role="group" aria-label="Modèle de vélo"></div>
       <div class="choices"></div></div>`
   parent.append(el)
 
+  function defaultView() {
+    if (slot === 'helmet') return 'side'
+    if (slot !== 'portrait') return 'full'
+    return part === 'cut' || part === 'hair' ? 'hair' : 'portrait'
+  }
+
   function render() {
-    const current = equippedItem(slot, look)
-    el.querySelector('.slots').innerHTML = Object.entries(SLOTS).map(([id, s]) =>
+    const portrait = slot === 'portrait'
+    const key = portrait ? part : slot
+    const current = equippedItem(key, look)
+    const group = portrait ? PORTRAIT[part] : SLOTS[slot]
+    const parts = el.querySelector('.portrait-parts')
+    parts.hidden = !portrait
+    el.querySelector('.portrait-views').hidden = !portrait && slot !== 'helmet'
+    if (portrait) parts.innerHTML = Object.entries(PORTRAIT).map(([id, s]) =>
+      `<button data-part="${id}" aria-pressed="${id === part}">${s.label}</button>`).join('')
+    el.querySelector('.slots').innerHTML = Object.entries({ portrait: { label: 'Visage' }, ...SLOTS }).map(([id, s]) =>
       `<button data-slot="${id}" aria-pressed="${id === slot}">${s.label}</button>`).join('')
     const models = el.querySelector('.bike-models')
     models.hidden = slot !== 'bike'
@@ -30,9 +50,11 @@ export function mountWardrobe(parent, kg) {
           ${m.name}<small>${rims}</small></button>`
       }).join('')
     }
-    el.querySelector('.choices').innerHTML = SLOTS[slot].items.map(i =>
+    const choices = el.querySelector('.choices')
+    choices.classList.toggle('tones', portrait && !!group.swatch)
+    choices.innerHTML = group.items.map(i =>
       `<button data-item="${i.id}" aria-pressed="${i === current}" ${isOwned(i, look.owned) ? '' : 'disabled'}>
-        <i style="background:${hex(i.colors[SLOTS[slot].swatch])}"></i>${i.name}</button>`).join('')
+        ${group.swatch ? `<i style="background:${hex(i.colors[group.swatch])}"></i>` : ''}${i.name}</button>`).join('')
   }
 
   // Ces boutons ne doivent pas remonter jusqu'au gestionnaire du menu.
@@ -40,16 +62,25 @@ export function mountWardrobe(parent, kg) {
     event.stopPropagation()
     const button = event.target.closest('button')
     if (!button) return
-    const { slot: nextSlot, item, model } = button.dataset
-    if (nextSlot) slot = nextSlot
-    else {
+    const { slot: nextSlot, part: nextPart, item, model, view } = button.dataset
+    if (view) {
+      selectedView = view
+      room?.setView(view)
+      return
+    }
+    if (nextSlot || nextPart) {
+      slot = nextSlot ?? slot
+      part = nextPart ?? part
+      selectedView = defaultView()
+      room?.setView(selectedView)
+    } else {
       if (model) look.bikeModel = model
-      else look[slot] = item
+      else look[slot === 'portrait' ? part : slot] = item
       saveLook(look)
       room?.setKit(resolveKit(look))
     }
     render()
-    const key = nextSlot ? 'slot' : model ? 'model' : 'item'
+    const key = nextSlot ? 'slot' : nextPart ? 'part' : model ? 'model' : 'item'
     el.querySelector(`[data-${key}="${button.dataset[key]}"]`).focus()
   })
   render()
@@ -58,6 +89,7 @@ export function mountWardrobe(parent, kg) {
     if (gone) return
     room = new Showroom(el.querySelector('canvas'))
     room.setWeight(kg)
+    room.setView(selectedView)
     el.classList.add('live')
     room.setKit(resolveKit(look))
   }).catch(error => {

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COL. · Comparatif de rendu</title>
+<style>
+  :root {color-scheme: dark; --ink: #f5f2e9; --line: #395059; --sun: #ffba77}
+  * {box-sizing: border-box}
+  body {margin: auto; padding: 18px clamp(14px, 3vw, 42px); max-width: 1364px; color: var(--ink);
+    background: #101d24; font: 15px/1.45 system-ui, sans-serif}
+  header, nav, footer, section {display:flex; align-items:center; gap: 12px; flex-wrap:wrap}
+  header {border-bottom:1px solid var(--line); padding-bottom:14px; justify-content:space-between}
+  strong {letter-spacing:-.08em; font: italic 950 34px/1 system-ui}
+  strong span {color:var(--sun)}
+  small, footer {font-size:13px; color:#b5c8cb}
+  #position {color:var(--sun); font-variant-numeric:tabular-nums}
+  h1 {font-size:clamp(20px,3vw,30px); letter-spacing:-.045em; margin:0}
+  section {margin: 18px 0; justify-content:space-between}
+  select, button {background:#1b303a; color:var(--ink); font:inherit; border: 1px solid var(--line);
+    border-radius: 8px; padding: 10px 12px; cursor:pointer}
+  button {min-width:44px}
+  button:hover, select:hover {border-color:var(--sun)}
+  figure {margin:0; position:relative; isolation:isolate; overflow:hidden; background:#1b303a; aspect-ratio:16/9;
+    border-radius:12px; --split:50%}
+  img, input {position:absolute; inset:0; width:100%; height:100%; margin:0}
+  #before {clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+  input {opacity:0; cursor:ew-resize; touch-action:pan-y}
+  figure:focus-within {outline:3px solid var(--sun); outline-offset:3px}
+  i {position:absolute; left:var(--split); top:0; bottom:0; width:2px; background:white;
+    transform: translateX(-50%); box-shadow:0 0 3px #0005}
+  i::after {content:'↔'; position:absolute; top:50%; transform:translate(-50%,-50%); display:grid; place-items:center;
+    width:36px; height:36px; border-radius:50%; background:var(--ink); color:#101d24; font: bold 22px system-ui}
+  figure button {position:absolute; top:12px; background:#071218bd; border-radius:6px; padding:5px 10px;
+    font-size:12px; font-weight:700; border-color:transparent}
+  figure button:hover {background:#071218}
+  figure button[aria-pressed=true] {color:#101d24; background:var(--sun)}
+  figure:has([aria-pressed=true]) i {display:none}
+  footer {justify-content:space-between; margin:14px 0}
+  a {color:var(--sun)}
+  @media(min-width:761px) and (max-height:940px) {
+    body {padding-block:10px; max-width:clamp(760px, calc((100svh - 180px) * 16 / 9 + 6vw), 1364px)}
+    header {padding-bottom:8px}
+    section {margin:10px 0}
+    h1 {font-size:22px}
+    footer {margin:10px 0}
+  }
+  @media(max-width:620px) {nav {gap:6px} select {max-width: calc(100vw - 130px)} header small {max-width:210px; text-align:right}}
+</style>
+<header><strong>COL<span>.</span></strong><small>Comparatif de rendu · 1 280 × 720 · <span id="position"></span></small></header>
+<section>
+  <div aria-live="polite"><h1 id="route"></h1><small id="details"></small></div>
+  <nav aria-label="Choix de la scène">
+    <button id="prev" aria-label="Scène précédente">←</button>
+    <select id="scene" aria-label="Scène"></select>
+    <button id="next" aria-label="Scène suivante">→</button>
+  </nav>
+</section>
+<figure>
+  <img id="after" alt="Nouveau rendu">
+  <img id="before" alt="Rendu initial">
+  <i aria-hidden="true"></i>
+  <input id="slider" type="range" min="0" max="100" value="50" aria-label="Part du rendu initial">
+  <button id="left" style="left:12px" aria-label="Afficher le rendu initial ou revenir à la comparaison">Avant</button>
+  <button id="right" style="right:12px" aria-label="Afficher le nouveau rendu ou revenir à la comparaison">Après</button>
+</figure>
+<footer>
+  <span>Faites glisser la séparation ou cliquez sur « Avant » et « Après ».</span>
+  <nav><a id="original">Avant en plein format</a><a id="current">Après en plein format</a></nav>
+</footer>
+<script>
+  const shots = [
+    ['village', 'Village', 0, 270, 12, 1],
+    ['corniche', 'Ligne de départ', 0, 42, 0, 0],
+    ['phare', 'Phare', 0, 115, 0, 2],
+    ['ferme', 'Ferme', 0, 356, 0, 0],
+    ['peloton', 'Peloton', 0, 561, 0, 0],
+    ['soleil', 'Lumière du soir', 0, 3350, 56, 1],
+    ['pluie', 'Pluie', 0, 410, 240, 0],
+    ['nuit', 'Nuit', 0, 270, 470, 0],
+    ['lac', 'Brume', 1, 25, 0, 1],
+    ['foret', 'Rive du lac', 1, 1150, 110, 0],
+    ['sous-bois', 'Sous-bois', 1, 2500, 115, 0],
+    ['erables', 'Érables', 1, 4371, 117, 3],
+    ['bois', 'Bois', 1, 5125, 125, 0],
+    ['alpages', 'Alpages', 2, 1345, 0, 1],
+    ['aiguilles', 'Sommet', 2, 7550, 0, 0],
+    ['neige', 'Neige', 2, 7300, 173, 0],
+    ['pinede', 'Pinède', 0, 1040, 0, 0],
+    ['lavandes', 'Lavandes', 0, 3420, 0, 1],
+    ['bles', 'Blés dorés', 0, 6110, 0, 0],
+    ['gorges', 'Gorges', 0, 9410, 0, 0],
+    ['bedoin', 'Bédoin', 3, 90, 0, 0],
+    ['ventoux', 'Pentes du Ventoux', 3, 19000, 0, 1],
+  ]
+  const routes = ['Corniche d’Azur', 'Forêt des Lacs', 'Col des Aiguilles', 'Mont Ventoux']
+  const cameras = ['Poursuite', 'Panoramique', 'Profil', 'Roue libre']
+  const el = id => document.getElementById(id)
+  const scene = el('scene')
+  const medium = shots.filter(([file]) =>
+    ['corniche', 'peloton', 'foret', 'aiguilles', 'neige', 'lavandes', 'bles', 'ventoux'].includes(file))
+  const views = []
+  for (const [quality, prefix, list] of [['Élevée', '', shots], ['Moyenne', 'medium-', medium]]) {
+    const group = document.createElement('optgroup')
+    group.label = 'Qualité ' + quality.toLowerCase()
+    for (const [file, name, ...info] of list) {
+      views.push([prefix + file, name, ...info, group.label])
+      group.append(new Option(name, prefix + file))
+    }
+    scene.append(group)
+  }
+  const requested = views.findIndex(([file]) => file === location.hash.slice(1))
+  scene.selectedIndex = Math.max(0, requested)
+  function show(step = 0) {
+    scene.selectedIndex = (scene.selectedIndex + step + views.length) % views.length
+    const [file, name, route, distance, seconds, camera, quality] = views[scene.selectedIndex]
+    el('position').textContent = (scene.selectedIndex + 1) + ' / ' + views.length
+    el('route').textContent = routes[route]
+    el('details').textContent = [distance.toLocaleString('fr-FR') + ' m', seconds + ' s', cameras[camera], quality].join('  ·  ')
+    el('before').src = el('original').href = 'avant/' + file + '.webp'
+    el('after').src = el('current').href = 'apres/' + file + '.webp'
+    el('before').alt = name + ' avant la refonte'
+    el('after').alt = name + ' après la refonte'
+  }
+  const slider = el('slider')
+  slider.oninput = () => {
+    document.querySelector('figure').style.setProperty('--split', slider.value + '%')
+    el('left').setAttribute('aria-pressed', slider.valueAsNumber === 100)
+    el('right').setAttribute('aria-pressed', slider.valueAsNumber === 0)
+  }
+  function toggle(value) {
+    slider.value = slider.valueAsNumber === value ? 50 : value
+    slider.oninput()
+  }
+  el('left').onclick = () => toggle(100)
+  el('right').onclick = () => toggle(0)
+  el('prev').onclick = () => show(-1)
+  el('next').onclick = () => show(1)
+  scene.onchange = () => show()
+  slider.oninput()
+  show()
+</script>
+</html>

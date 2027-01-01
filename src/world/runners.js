@@ -10,6 +10,7 @@ const kits = [0xe8b948, 0xc8323c, 0xf4f4f4, 0x2f8a6c, 0x6b3f8f, 0x1f6f99]
 export class Runners {
   constructor(scene, route) {
     this.route = route
+    this.point = {}
     this.material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
     this.geometries = []
     this.list = (CROWD_ZONES[route.id] ?? []).flatMap(([at, length], z) => [-0.3, 0, 0.25].map((o, i) => {
@@ -75,21 +76,22 @@ export class Runners {
       const run = clamp((past + 16) * 0.55, 0, 28)
       const running = run > 0 && run < 28
       const s = r.start + run
-      const p = this.route.at(s, r.side * 3.15)
+      const p = this.route.at(s, r.side * 3.15, this.point)
       r.root.position.set(p.x, p.y, p.z)
       // Debout : tourné vers la route. En course : dans le sens de la marche.
       const heading = Math.atan2(-p.dx, -p.dz)
       r.root.rotation.y = heading + (running ? 0 : r.side * Math.PI / 2)
       const stride = run * 2.6
-      r.legs.forEach(({ hip, knee }, i) => {
+      for (let i = 0; i < r.legs.length; i++) {
+        const { hip, knee } = r.legs[i]
         const a = stride + i * Math.PI
         hip.rotation.x = running ? Math.sin(a) * 0.75 : 0
         knee.rotation.x = running ? -0.2 - Math.max(0, Math.cos(a)) * 1.3 : 0
-      })
-      r.arms.forEach((arm, i) => {
+      }
+      for (let i = 0; i < r.arms.length; i++) {
         const raised = i === 1 || !running
-        arm.rotation.x = raised ? 2.5 + Math.sin(time * 9 + i) * 0.35 : Math.sin(stride) * 0.8
-      })
+        r.arms[i].rotation.x = raised ? 2.5 + Math.sin(time * 9 + i) * 0.35 : Math.sin(stride) * 0.8
+      }
     }
   }
 

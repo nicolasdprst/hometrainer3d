@@ -5,7 +5,8 @@ import './ui/journal.css'
 import { Library } from './sessions/library.js'
 import { Journal } from './ui/journal.js'
 import { accountDialog } from './ui/account.js'
-import { circuits, rivieraRoute } from './simulation/circuits.js'
+import { catalog as circuits } from './simulation/catalog.js'
+import { rivieraRoute } from './simulation/circuits.js'
 import { workoutById } from './simulation/workouts.js'
 import { DemoSource, Ride } from './simulation/ride.js'
 import { Soundscape } from './world/soundscape.js'
@@ -48,6 +49,7 @@ function animate(now) {
   if (running) {
     ride.advance(dt)
     renderer.draw(dt)
+    if (ride.finished) { hud.update(); return finish() }
   }
   if (now - lastRead >= 100) {
     hud.update()
@@ -137,14 +139,21 @@ async function start() {
   loading.hidden = false
   exitOnFinish = !inFullscreen()
   if (exitOnFinish) void fullScreen(true)
-  const route = options.circuit === 'riviera' ? rivieraRoute(options.detours) : circuits.find(c => c.id === options.circuit) ?? circuits[0]
+  let route = options.circuit === 'riviera' ? rivieraRoute(options.detours) : circuits.find(c => c.id === options.circuit) ?? circuits[0]
   try {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     const { RideRenderer } = await import('./world/renderer.js')
+    if (route.base) {
+      const { loadMountain } = await import('./world/mountain.js')
+      route = await loadMountain(route.base)
+    }
     renderer ??= new RideRenderer(canvas, options.quality)
     ride = new Ride(route, { ...options, profile, workout: menu.step === 2 ? workoutById(options.workout) : null, autoPopulation: true }, options.demo ? new DemoSource(200, () => hub.links.size ? hub.read().heartRate : null) : new SensorSource(hub, options))
     view.hidden = false
     menu.el.hidden = true
+    if (!route.isLoop) ride.onLandmark = mark => {
+      if (mark.distanceM < route.length) toast(mark.name + ' · ' + number(mark.elevationM) + ' m')
+    }
     renderer.start(ride)
     soundscape = new Soundscape(options.sound)
     hud = new Hud(document.getElementById('hud'), ride, options.demo, handle, options.sound)

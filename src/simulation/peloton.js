@@ -110,14 +110,14 @@ function indexPack(pack, length) {
 }
 
 export function advancePack(pack, route, time, dt) {
-  const { length } = route
+  const length = route.isLoop === false ? Infinity : route.length
   const start = pack.debug ? performance.now() : 0
   const player = pack[0]
   for (const r of pack) {
     r.previousLane = r.lane
     r.previous = r.distance
     r.before = r.speed
-    r.position = r.distance - length * Math.floor(r.distance / length)
+    r.position = length === Infinity ? r.distance : r.distance - length * Math.floor(r.distance / length)
     r.neighbors.length = 0
     r.cross = pack.wind ? (pack.wind.z ?? 0) * r.road.dx - (pack.wind.x ?? 0) * r.road.dz : 0
     if (r !== player) levelFor(r, player, length)

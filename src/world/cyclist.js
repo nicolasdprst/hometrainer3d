@@ -14,7 +14,8 @@ import { BB, FRONT, REAR, SIGNS, bottlePosition, buildBike, buildPedals, buildWh
 const bib = 0x18202d, seam = 0x2d3749, white = 0xf6faff, black = 0x11151e
 const helmet = 0x1f2733
 // Valeurs par défaut des pièces que le peloton ne précise pas.
-const BASE = { model: BIKE_MODELS[0], bib, shoes: white, shell: black }
+const BASE = { model: BIKE_MODELS[0], bib, shoes: white, shell: black,
+  face: 'oval', hair: 0x412b22, cut: 'short', beard: 'stubble' }
 
 export const PLAYER_KIT = { jersey: 0xddff19, stripe: 0x17222f, skin: 0xd6956a, helmet }
 
@@ -33,7 +34,7 @@ function buildUpperBody(b, kit, detail) {
   b.tier = 1
   const sections = [
     [.007,.15,.116,bib], [.081,.155,.125,seam], [.13,.155,.131], [.29,.143,.123],
-    [.42,.15,.12], [.6,.176,.136], [.75,.199,.139], [.83,.202,.13],
+    [.42,.15,.12], [.6,.182,.139], [.75,.205,.145], [.83,.208,.134],
     [.91,.19,.113], [.96,.161,.094], [1.01,.074,.07],
   ]
   if (detail) jerseySurface(b, torso, neck, sections, 20)
@@ -48,15 +49,15 @@ function buildArm(b, kit, detail, sign) {
   b.joint = sign < 0 ? 12 : 15
   b.oval(origin, [.071, .079, .077], jersey, sides)
   b.loft(origin, [0, HUMERUS, 0], [
-    [0, .071, .078], [.17, .071, .076], [.4, .061, .066], [.53, .058, .061],
-    [.534, .058, .061, stripe], [.609, .056, .059, stripe],
-    [.613, .056, .059], [.671, .055, .058], [.674, .051, .054, tint(skin,.7)],
-    [.74, .049, .053, skin], [.94, .039, .041, skin], [1, .038, .04, skin],
+    [0, .071, .078], [.17, .076, .081], [.4, .067, .071], [.53, .063, .066],
+    [.534, .063, .066, stripe], [.609, .061, .064, stripe],
+    [.613, .061, .064], [.671, .058, .062], [.674, .055, .058, tint(skin,.7)],
+    [.74, .053, .056, skin], [.94, .039, .041, skin], [1, .038, .04, skin],
   ], jersey, sides)
   b.joint++
   b.oval(origin, [.039, .042, .042], skin, sides, 5)
   b.loft(origin, [0, FOREARM, 0], [
-    [0, .038], [.147, .045, .046], [.29, .042, .044], [.49, .034, .038],
+    [0, .038], [.147, .048, .05], [.29, .046, .049], [.49, .037, .04],
     [.72, .024, .031], [.8, .024, .027], [.92, .026, .026], [1, .028],
   ], skin, sides)
   if (detail && sign < 0) {
@@ -95,7 +96,7 @@ function buildLeg(b, kind, kit, detail) {
   const origin = [0, 0, 0]
   if (kind === 'thigh') {
     b.loft(origin, [0, thigh, 0], [
-      [-.09, .071, .078], [.06, .089, .111], [.2, .088, .111], [.31, .083, .102],
+      [-.09, .071, .078], [.06, .089, .111], [.2, .091, .115], [.31, .088, .109],
       [0.556, 0.072, 0.083], [0.57, 0.071, 0.082, tint(bib, 1.6)], [0.652, 0.069, 0.076, tint(bib, 1.6)],
       [0.67, 0.069, 0.074, bib], [0.676, 0.066, 0.071, skin], [.757, .062, .069, tint(skin, .85)], [.84, .052, .061, skin],
       [0.95, 0.048, 0.054, skin], [1.035, 0.039, 0.04, skin],
@@ -103,7 +104,7 @@ function buildLeg(b, kind, kit, detail) {
   } else if (kind === 'shin') {
     b.oval(origin, [0.051, 0.055, 0.057], skin, 10)
     b.loft(origin, [0, shin, 0], [
-      [0, 0.046, 0.048], [0.15, 0.052, 0.054, skin, 0, 0.01], [0.31, 0.049, 0.055, skin, 0, 0.016],
+      [0, 0.046, 0.048], [0.15, 0.056, 0.057, skin, 0, 0.012], [0.31, 0.054, 0.06, skin, 0, 0.018],
       [0.51, 0.037, 0.04, skin, 0, 0.01], [0.56, 0.034, 0.036, skin, 0, 0.006],
       [0.565, 0.036, 0.038, white, 0, 0.006], [0.605, 0.035, 0.036, white, 0, 0.006],
       [0.61, 0.034, 0.035, bib], [0.632, 0.034, 0.034, bib], [0.64, 0.034, 0.034, white],
@@ -170,11 +171,12 @@ export function cyclistGeometry(kit, detail = true) {
 function roughness(b) {
   return Array.from({ length: b.vertices.length / 3 }, (_, v) => {
     const bone = b.bones[v * 4]
-    const [r, g, blue] = b.colors.slice(v * 3, v * 3 + 3)
+    const r = b.colors[v*3], g = b.colors[v*3+1], blue = b.colors[v*3+2]
     const light = 0.21 * r + 0.72 * g + 0.07 * blue
-    if (bone < 4 || bone === 18) return light < 0.008 ? 0.92 : 0.32
+    if (bone < 4 || bone === 18) return light < 0.008 ? 0.92 : 0.39
+    if (bone === 11 && v >= b.helmetStart) return .43
     if (bone === 11 && blue > r * 4) return 0.12
-    if (bone === 11 && light < 0.03) return 0.3
+    if (bone === 11 && light < 0.03) return 0.66
     if (bone === 7 || bone === 10) return 0.38
     return r > g * 1.3 && g > blue ? 0.58 : 0.84
   })
@@ -221,7 +223,8 @@ export class Cyclist {
       jerseyTexture(next, this.mesh.material.map)
     }
     if (next.model !== this.kit.model || !this.models || next.frame !== this.kit.frame ||
-        next.helmet !== this.kit.helmet || next.shell !== this.kit.shell || next.skin !== this.kit.skin ||
+        next.hair !== this.kit.hair || next.cut !== this.kit.cut || next.beard !== this.kit.beard ||
+        next.face !== this.kit.face || next.helmet !== this.kit.helmet || next.shell !== this.kit.shell || next.skin !== this.kit.skin ||
         next.stripe !== this.kit.stripe || next.trim !== this.kit.trim || next.jersey !== this.kit.jersey) {
       // La roue pleine et les différents rayonnages changent le nombre de sommets.
       const previous = this.mesh.geometry

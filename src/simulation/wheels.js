@@ -8,6 +8,7 @@ export const edge = 2.55
 
 export function gap(from, to, length) {
   const delta = to - from
+  if (length === Infinity) return delta
   return delta - length * Math.round(delta / length)
 }
 

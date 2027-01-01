@@ -20,13 +20,13 @@ export function acceleration(speed, watts, mass, grade, altitude, draft = 0, crr
 
 export function requiredPower(rider, desired, draft = rider.draft, speed = rider.speed) {
   const { mass, road } = rider
-  const coast = acceleration(speed, 0, mass, road.grade, road.y, draft, road.rolling)
+  const coast = acceleration(speed, 0, mass, road.grade, road.altitude ?? road.y, draft, road.rolling)
   return (desired - coast) * (mass + WHEEL_INERTIA_KG) * Math.max(1.25, speed) / DRIVE_EFFICIENCY
 }
 
 export function advance(rider, dt) {
   const { speed, watts, mass, road, draft } = rider
-  const a = acceleration(speed, watts, mass, road.grade, road.y, draft, road.rolling)
+  const a = acceleration(speed, watts, mass, road.grade, road.altitude ?? road.y, draft, road.rolling)
   rider.speed = Math.max(0, speed + a * dt)
   rider.distance += 0.5 * (speed + rider.speed) * dt
 }

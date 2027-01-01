@@ -81,5 +81,5 @@ export function createRoute({ anchors, scale = 1, ...info }) {
     return out
   }
 
-  return { ...info, anchorDistances: knots.map(i => raw[i].s), length, gain, highest, lowest, path, at }
+  return { category: 'fictional', isLoop: true, ...info, anchorDistances: knots.map(i => raw[i].s), length, gain, highest, lowest, path, at }
 }

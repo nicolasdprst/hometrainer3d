@@ -66,7 +66,7 @@ export class Recorder {
     data.distance.push(decimal(rider.distance))
     data.resistance.push(metrics.resistance ?? null)
     data.calories.push(metrics.calories == null ? null : this.energy)
-    data.altitude.push(decimal(rider.road.y))
+    data.altitude.push(decimal(rider.road.altitude ?? rider.road.y))
     data.grade.push(decimal(rider.road.grade))
   }
 
@@ -97,7 +97,7 @@ export class Recorder {
       ftp_at_session_watts: this.profile.ftp_watts || null,
       feedback_rating: null, feedback_at: null,
     }
-    this.data.velosim = { circuit: ride.route.id, gain: stats.gain, demo: this.demo, estimated: stats.usedEstimation }
+    this.data.velosim = { circuit: ride.route.id, completed: ride.finished, gain: stats.gain, demo: this.demo, estimated: stats.usedEstimation }
     return { summary, data: this.data, eligible: this.active + 1e-8 >= 10 }
   }
 }

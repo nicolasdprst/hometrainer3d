@@ -1,3 +1,4 @@
+import { coast, mountain } from './palettes.js'
 import { add, tint, up, yaw, point } from './geometry.js'
 import { pick } from './vegetation.js'
 
@@ -7,15 +8,16 @@ export function house(b, rand, p, lateral, y, style = 'villa') {
   const angle = yaw(p)
   const side = Math.sign(lateral)
   const at = (out, along, h) => point(p, lateral - side * out, y + h, along)
-  const wall = pick(cabin ? [0xc6a37b, 0x805034, 0xa6643f] : [0xffe1b4, 0xfff0cc, 0xffca94, 0xfcedd2, 0xf3bd93], rand)
-  const roof = pick(cabin ? [0x303743, 0x46525b, 0x63433c] : [0xc46440, 0xb54b31, 0xc85937], rand)
-  const shutter = pick([0x387a78, 0x385571, 0x255547, 0x7d4533], rand)
+  const paint = cabin ? mountain : coast
+  const wall = pick(paint.wall, rand)
+  const roof = pick(paint.roof, rand)
+  const shutter = pick(coast.shutter, rand)
   const width = 6 + rand() * 3.8, depth = 5 + rand() * 3
   const floors = 1 + Math.round(rand() * 1.4)
   const h = 2.85 * floors + 0.39
   const hw = width / 2, hd = depth / 2
   b.box(at(0, 0, -2.96), depth + 1.65, 6, width + 1.12, cabin ? 0x9a8f84 : 0xc1ac92, angle, 0x897464)
-  b.box(at(0, 0, h / 2), depth, h, width, wall, angle, tint(wall, 0.81))
+  b.box(at(0, 0, h / 2), depth, h, width, wall, angle, tint(wall, 0.68))
   const peak = h + (cabin ? 2.36 : 1.29)
   for (const dir of [-1, 1]) {
     const d = dir * (hd + (cabin ? 0.91 : 0.4))
@@ -138,6 +140,7 @@ export function palmTree(b, rand, p, h = 7) {
   const top = [p[0] + leanX, p[1] + h, p[2] + leanZ]
   b.tube(p, [p[0] + leanX * 0.35, p[1] + h * 0.5, p[2] + leanZ * 0.35], 0.26, trunk, 6, 0.19)
   b.tube([p[0] + leanX * 0.35, p[1] + h * 0.5, p[2] + leanZ * 0.35], top, 0.19, trunk, 6, 0.13)
+  const start = b.count
   const fronds = 7
   for (let i = 0; i < fronds; i++) {
     const a = (i / fronds) * Math.PI * 2 + rand() * 0.35
@@ -147,6 +150,7 @@ export function palmTree(b, rand, p, h = 7) {
     b.tube(top, mid, 0.08, leaf, 4, 0.18)
     b.tube(mid, tip, 0.16, leaf, 4, 0.03)
   }
+  b.leaves(start, top[1] - 1, 1.6, 166)
 }
 
 export function lampPost(b, p, side, lateral, y) {

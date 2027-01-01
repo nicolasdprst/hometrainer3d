@@ -1,4 +1,5 @@
 import { drift, gap, radius } from '../simulation/wheels.js'
+import { TICK } from '../simulation/ride.js'
 
 // Vue de dessus autour du joueur et liste défilante de toute la boucle.
 export function packDebug(ride) {
@@ -20,7 +21,9 @@ export function packDebug(ride) {
     draw(calls) {
       const now = performance.now()
       frames++
-      if (now - last < 250 && stats.textContent) return
+      // Une avancée simulée (reprise, test) peut dépasser le délai
+      // d'affichage alors que moins de 250 ms réelles se sont écoulées.
+      if (now - last < 250 && data.steps * TICK < .25 && stats.textContent) return
       const average = ms => (ms / Math.max(1, data.steps)).toFixed(3)
       stats.textContent = `${Math.round(frames * 1000 / Math.max(1, now - last))} FPS · IA ${average(data.ai)} ms · simulation ${average(data.ms)} ms/pas · ${ride.pack.length} actifs · ${calls} appels GL`
       frames = data.ai = data.ms = data.steps = 0
@@ -28,7 +31,7 @@ export function packDebug(ride) {
       ctx.clearRect(0, 0, 600, 130)
       let text = ' ID    W km/h État          Fatigue Cible Asp.  But(m) Groupe LOD Dernière décision\n'
       for (const r of ride.pack) {
-        const d = gap(ride.rider.distance, r.distance, ride.route.length)
+        const d = gap(ride.rider.distance, r.distance, ride.route.isLoop ? ride.route.length : Infinity)
         if (d > -20 && d < 44) {
           const x = 200 + d * 10, y = 65 + r.lane * 18
           const end = y + drift(14, r.speed, r.cross) * 18

@@ -1,6 +1,6 @@
 import {
   CircleGeometry, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial,
-  PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer,
+  PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three'
 import { Cyclist } from './cyclist.js'
 
@@ -26,7 +26,8 @@ export class Showroom {
     this.floor.rotation.x = -Math.PI / 2
     this.floor.receiveShadow = true
     this.scene.add(new HemisphereLight(0xdcebff, 0x4a3b2c, 2), sun, this.floor)
-    this.angle = -1.15
+    this.angle = this.fullAngle = -1.15
+    this.focus = new Vector3()
     canvas.onpointerdown = e => canvas.setPointerCapture(e.pointerId)
     canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) this.turn(e.movementX * 0.01) }
     canvas.onkeydown = e => {
@@ -91,6 +92,16 @@ export class Showroom {
     })
   }
 
+  setView(view) {
+    if (!this.closeUp) this.fullAngle = this.angle
+    this.closeUp = view !== 'full'
+    this.pedalling.portrait = this.closeUp
+    this.rider?.update(this.pedalling, 0, this.time)
+    const angles = { front: Math.PI, side: 1.57, rear: 0, portrait: 2.66, hair: .98 }
+    this.angle = angles[view] ?? this.fullAngle
+    this.turn(0)
+  }
+
   turn(delta) {
     this.angle += delta
     if (this.rider) this.rider.root.rotation.y = this.angle
@@ -107,11 +118,21 @@ export class Showroom {
       this.gl.setPixelRatio(ratio)
       this.gl.setSize(w, h, false)
       this.camera.aspect = w / h
+      this.camera.updateProjectionMatrix()
+    }
+    if (this.closeUp) {
+      this.rider.mesh.skeleton.bones[11].getWorldPosition(this.focus)
+      const distance = .77 * Math.max(1, .95 / this.camera.aspect)
+      this.camera.position.copy(this.focus)
+      this.camera.position.z += distance
+      this.camera.position.y += .06
+      this.focus.y += Math.max(0, 260 - h) * .00029
+      this.camera.lookAt(this.focus)
+    } else {
       // Reculer sur écran étroit pour garder le vélo entier.
       const distance = 4.4 * Math.max(1, 1.1 / this.camera.aspect)
       this.camera.position.set(0, 1.35, distance)
       this.camera.lookAt(0, 0.78, 0)
-      this.camera.updateProjectionMatrix()
     }
     this.gl.render(this.scene, this.camera)
   }

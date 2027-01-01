@@ -3,7 +3,8 @@ import { escape, number } from './format.js'
 import { profile } from './charts.js'
 import { inFullscreen, riderWeightRange } from '../platform.js'
 import { mountWardrobe } from './wardrobe.js'
-import { circuits, rivieraRoute, rivieraVariants } from '../simulation/circuits.js'
+import { catalog as circuits } from '../simulation/catalog.js'
+import { rivieraRoute, rivieraVariants } from '../simulation/circuits.js'
 import { WORKOUT_CATEGORIES, WORKOUTS, workoutById, workoutProfileSvg } from '../simulation/workouts.js'
 
 const stages = ['Équipement', 'Parcours', 'Entraînement']
@@ -76,7 +77,8 @@ function courseCard(circuit, selected) {
   return `<button class="course-card" data-circuit="${id}" aria-pressed="${selected}">
     <span class="preview preview-${id}"></span>
     <span class="details"><b>${name}</b><small>${difficulty}</small>
-      <span>${number(length / 1000, 1)} km · ${number(gain)} m D+</span>
+      <span>${number(length / 1000, circuit.isLoop ? 1 : 2)} km · ${circuit.isLoop ? number(gain) : Math.round(gain).toLocaleString('fr-FR')} m D+</span>
+      ${circuit.averageGradePct ? `<small>${number(circuit.averageGradePct,2)} % de moyenne · ${number(circuit.elevationGainRawM)} m D+ brut</small>` : ''}
     </span>
     ${profile(circuit)}
   </button>`
@@ -94,11 +96,17 @@ function variantPicker(options) {
 }
 
 function choose(options) {
+  const category = circuits.find(c => c.id === options.circuit)?.category ?? 'fictional'
+  const cards = circuits.filter(c => c.category === category).map(c => c.id === 'riviera'
+    ? courseCard(rivieraRoute(options.detours), options.circuit === c.id) + variantPicker(options)
+    : courseCard(c, options.circuit === c.id))
   return `<section class="circuits">
-      <h1>Parcours</h1>
-      ${courseCard(rivieraRoute(options.detours), options.circuit === 'riviera')}
-      ${variantPicker(options)}
-      ${circuits.slice(1).map(c => courseCard(c, options.circuit === c.id)).join('')}
+      <div class="course-tabs"><h1>Parcours</h1>
+        <button data-group="fictional" aria-pressed="${category === 'fictional'}">Fictifs</button>
+        <button data-group="real" aria-pressed="${category === 'real'}">Réels</button>
+      </div>
+      ${cards.join('')}
+      ${category === 'real' ? '<small>Données IGN – BD TOPO®, RGE ALTI®, BD ORTHO® · Géoplateforme, 31/12/2026 · Licence Ouverte 2.0 · Adaptations et rendu COL.</small>' : ''}
       <div class="action-row">
         <button class="secondary-button" data-action="start">Rouler ici</button>
         <button class="primary" data-action="training">Entraînement</button>
@@ -235,7 +243,15 @@ export class Menu {
   handle(button) {
     if (!button) return
     const { step, circuit, adjust, delta, action, workout, category } = button.dataset
-    if (step !== undefined) this.show(Number(step))
+    if (button.dataset.group) {
+      const current = circuits.find(c => c.id === this.options.circuit)
+      if (current.category === button.dataset.group) return
+      this.lastCourse ??= {}
+      this.lastCourse[current.category] = current.id
+      this.options.circuit = this.lastCourse[button.dataset.group] ?? circuits.find(c => c.category === button.dataset.group).id
+      this.save()
+      this.show(1)
+    } else if (step !== undefined) this.show(Number(step))
     else if (adjust) this.setWeight(adjust, this.options[adjust] + Number(delta) * limits[adjust][2])
     else if (button.dataset.detour !== undefined) {
       const bit = Number(button.dataset.detour)
@@ -248,7 +264,8 @@ export class Menu {
       this.el.querySelector('[data-circuit="riviera"]').outerHTML = courseCard(rivieraRoute(mask), true)
       this.save()
     } else if (circuit) {
-      this.el.querySelector('.detours').hidden = circuit !== 'riviera'
+      const variants = this.el.querySelector('.detours')
+      if (variants) variants.hidden = circuit !== 'riviera'
       this.options.circuit = circuit
       this.el.querySelector('.destination').outerHTML = destination(circuits.find(c => c.id === circuit))
       for (const card of this.el.querySelectorAll('[data-circuit]')) card.setAttribute('aria-pressed', card === button)

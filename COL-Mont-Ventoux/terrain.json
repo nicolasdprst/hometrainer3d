@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "id": "mont-ventoux-bedoin",
+  "crs": "EPSG:2154",
+  "bbox": {
+    "west": 872000,
+    "south": 6335000,
+    "east": 888000,
+    "north": 6346800
+  },
+  "worldOrigin": {
+    "lon": 5.181148,
+    "lat": 44.125175,
+    "eastingM": 874535.205771,
+    "northingM": 6338651.837153,
+    "elevationM": 309.69
+  },
+  "raster": {
+    "file": "terrain-height.u16le",
+    "width": 1600,
+    "height": 1180,
+    "sampleSpacingM": 10,
+    "elementType": "uint16",
+    "endianness": "little",
+    "metersPerUnit": 0.1,
+    "rowMajor": true,
+    "row0": "north",
+    "column0": "west",
+    "pixelCenters": true,
+    "minElevationM": 215.44,
+    "maxElevationM": 1908.65,
+    "noData": null
+  },
+  "ortho": {
+    "file": "terrain-ortho.jpg",
+    "width": 3200,
+    "height": 2360,
+    "pixelSpacingM": 5,
+    "row0": "north",
+    "column0": "west",
+    "sameBboxAsTerrain": true,
+    "colorSpace": "sRGB"
+  },
+  "geoTiff": "terrain-dem.tif",
+  "localBounds": {
+    "minX": -2535.206,
+    "maxX": 13464.794,
+    "minZ": -8148.163,
+    "maxZ": 3651.837
+  },
+  "dataSource": "IGN RGE ALTI – WMS; IGN BD ORTHO – WMS; 31/12/2026; Licence Ouverte / Open Licence 2.0",
+  "validation": {
+    "absoluteErrorToRouteDemMedianM": 0.28,
+    "absoluteErrorToRouteDemP95M": 1.4
+  }
+}

@@ -13,6 +13,26 @@ export const BIKE_MODELS = [
   { id: 'chrono', name: 'Chrono', front: 88, rear: null, spokes: 16, tube: .059, stay: .61 },
 ]
 
+export const PORTRAIT = {
+  face: { label: 'Forme', items: [
+    item('face-oval', 'Ovale', { face: 'oval' }), item('face-square', 'Carré', { face: 'square' }),
+    item('face-round', 'Rond', { face: 'round' }), item('face-fine', 'Fin', { face: 'fine' })] },
+  skin: { label: 'Teint', swatch: 'skin', items: [
+    item('skin-sand', 'Sable', { skin: 0xd6956a }), item('skin-ivory', 'Ivoire', { skin: 0xf6c7ad }),
+    item('skin-peach', 'Pêche', { skin: 0xe9aa83 }), item('skin-amber', 'Ambre', { skin: 0xb87750 }),
+    item('skin-brown', 'Brun', { skin: 0x895335 }), item('skin-ebony', 'Ébène', { skin: 0x573427 })] },
+  cut: { label: 'Coupe', items: [
+    item('cut-short', 'Courts', { cut: 'short' }), item('cut-medium', 'Mi-longs', { cut: 'medium' }),
+    item('cut-curls', 'Bouclés', { cut: 'curls' }), item('cut-shaved', 'Rasés', { cut: 'shaved' })] },
+  hair: { label: 'Cheveux', swatch: 'hair', items: [
+    item('hair-brown', 'Bruns', { hair: 0x412b22 }), item('hair-black', 'Noirs', { hair: 0x211c20 }),
+    item('hair-chestnut', 'Châtains', { hair: 0x804d31 }), item('hair-blond', 'Blonds', { hair: 0xd3a35b }),
+    item('hair-copper', 'Roux', { hair: 0xb64c26 }), item('hair-grey', 'Gris', { hair: 0xaba9a4 })] },
+  beard: { label: 'Barbe', items: [
+    item('beard-stubble', '3 jours', { beard: 'stubble' }), item('beard-none', 'Rasé', { beard: 'none' }),
+    item('beard-short', 'Courte', { beard: 'short' }), item('beard-moustache', 'Moustache', { beard: 'moustache' })] },
+}
+
 export const SLOTS = {
   helmet: { label: 'Casque', swatch: 'helmet', items: [
     helmet('helmet-night', 'Nuit', 0x11151e, 0x1f2733), helmet('helmet-chalk', 'Craie', 0xf2f0e8),
@@ -31,11 +51,11 @@ export const SLOTS = {
     bike('bike-red', 'Rouge course', 0xa91f25, 0xffffff), bike('bike-blue', 'Azur', 0x1f6f99, 0xe8b948)] },
 }
 
+const allSlots = { ...SLOTS, ...PORTRAIT }
 export const isOwned = (entry, owned = []) => entry.price === 0 || owned.includes(entry.id)
 export const equippedItem = (slot, look) =>
-  SLOTS[slot].items.find(i => i.id === look[slot] && isOwned(i, look.owned)) ?? SLOTS[slot].items[0]
+  allSlots[slot].items.find(i => i.id === look[slot] && isOwned(i, look.owned)) ?? allSlots[slot].items[0]
 export const resolveKit = look => Object.assign({
-  skin: 0xd6956a,
   model: BIKE_MODELS.find(m => m.id === look.bikeModel) ?? BIKE_MODELS[0],
 },
-  ...Object.keys(SLOTS).map(slot => equippedItem(slot, look).colors))
+  ...Object.keys(allSlots).map(slot => equippedItem(slot, look).colors))

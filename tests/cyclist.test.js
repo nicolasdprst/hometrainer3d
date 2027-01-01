@@ -184,3 +184,33 @@ test('Le gabarit suit le poids du cycliste sans déplacer les prises ni les cale
   assert.equal(rider.mesh.geometry, mesh)
   rider.dispose()
 })
+
+test('Le portrait reste personnalisable après le chargement du modèle de course', () => {
+  const rider = new Cyclist(resolveKit({}))
+  rider.models = { setKit() {}, dispose() {} }
+  const shapes = new Set()
+  for (const face of ['face-oval', 'face-square', 'face-round', 'face-fine']) {
+    rider.setKit(resolveKit({ face, helmet: 'helmet-sand' }))
+    const { position, skinIndex } = rider.mesh.geometry.attributes
+    let width = 0, minZ = Infinity, maxZ = -Infinity
+    for (let i = 0; i < position.count; i++) {
+      if (skinIndex.getX(i) !== 11) continue
+      if (position.getY(i) < -.055) width = Math.max(width, position.getX(i))
+      minZ = Math.min(minZ, position.getZ(i))
+      maxZ = Math.max(maxZ, position.getZ(i))
+    }
+    assert.ok(maxZ - minZ < .245)
+    shapes.add(width)
+  }
+  assert.equal(shapes.size, 4)
+  for (const cut of ['cut-short', 'cut-medium', 'cut-curls', 'cut-shaved']) {
+    const previous = rider.mesh.geometry
+    rider.setKit(resolveKit({ cut, hair: 'hair-copper', skin: 'skin-ebony' }))
+    const g = rider.mesh.geometry
+    assert.notEqual(g, previous)
+    assert.equal(g.drawRange.count, g.userData.ranges[0])
+    assert.ok(g.attributes.position.array.every(Number.isFinite))
+    assert.ok(g.attributes.color.array.every(Number.isFinite))
+  }
+  rider.dispose()
+})

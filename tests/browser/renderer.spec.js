@@ -154,3 +154,43 @@ test('le modèle de vélo et sa peinture sont mémorisés séparément sur mobil
   await expect(page.locator('[data-model="chrono"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(paint).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('le portrait choisi sur mobile est mémorisé et porté en course', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const portrait = page.locator('[data-slot="portrait"]')
+  const choices = { face: 'square', skin: 'ebony', cut: 'medium', hair: 'grey', beard: 'short' }
+  await portrait.tap()
+  for (const [part, value] of Object.entries(choices)) {
+    await page.locator(`[data-part="${part}"]`).tap()
+    await page.locator(`[data-item="${part}-${value}"]`).tap()
+  }
+  for (const view of ['front', 'side', 'rear', 'full']) await page.locator(`[data-view="${view}"]`).tap()
+  await page.reload()
+  await portrait.tap()
+  for (const [part, value] of Object.entries(choices)) {
+    await page.locator(`[data-part="${part}"]`).tap()
+    await expect(page.locator(`[data-item="${part}-${value}"]`)).toHaveAttribute('aria-pressed', 'true')
+  }
+  const kit = await page.evaluate(async () => {
+    const { RideRenderer } = await import('./src/world/renderer.js')
+    const { circuits } = await import('./src/simulation/circuits.js')
+    const { DemoSource, Ride } = await import('./src/simulation/ride.js')
+    document.querySelector('#menu').hidden = true
+    document.querySelector('#ride').hidden = false
+    const engine = new RideRenderer(document.querySelector('#world'), 'medium')
+    engine.start(new Ride(circuits[0], { body: 75, bike: 9, count: 0 }, new DemoSource()))
+    await engine.player.ready
+    engine.draw(0)
+    const result = engine.player.kit
+    engine.end()
+    engine.dispose()
+    return result
+  })
+  expect(kit).toMatchObject({ face: 'square', skin: 0x573427, cut: 'medium', hair: 0xaba9a4, beard: 'short' })
+  expect(errors).toEqual([])
+})
