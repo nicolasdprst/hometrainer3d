@@ -1,5 +1,6 @@
 import { Uint8BufferAttribute } from 'three'
-import { Batch } from './geometry.js'
+import { Batch, color, lerp, tint } from './geometry.js'
+import { grasses } from './vegetation.js'
 
 // Un octet dans le lot partagé. 0 = décor fixe, 1 = sol, 2 = roche,
 // 3 = bois, 4..255 = feuillage et amplitude du vent par pas de 0,5 mm.
@@ -12,9 +13,24 @@ export class NatureBatch extends Batch {
 
   get count() { return this.vertices.length / 3 }
 
-  ground(...args) {
-    this.quad(...args)
+  ground(a, b, c, d, base, top) {
+    this.quad(a, b, c, d, base, top)
     this.mark(this.count - 4, 1)
+    // Semer par plaques sur la face exacte du terrain, hors neige, falaises
+    // et bandes lointaines. Chaque plaque disparaît avec le dernier LOD.
+    const rand = this.tufts
+    if (!rand || rand() > (this.lush ? .46 : .28)) return
+    const rgb = color(base)
+    if (rgb.g < rgb.b*1.52 || rgb.g < rgb.r*.76 || Math.abs(d[1]-a[1]) > 3.1 ||
+        (a[0]-d[0])**2 + (a[2]-d[2])**2 > 130) return
+    const u = .16+rand()*.63, v = .13+rand()*.74
+    const height = .24+.43*rand()
+    const shade = tint(rgb,1.12+.6*rand())
+    for (let k=0;k<4;k++) {
+      const t = u + (k-1.5)*.084, f = v + .11*(rand()-.5)
+      const foot = t>f ? lerp(a,lerp(b,c,f/t),t) : lerp(a,lerp(d,c,t/f),f)
+      grasses(this,rand,foot,height*(.64+.57*rand()),shade,5)
+    }
   }
 
   mark(start, kind) {

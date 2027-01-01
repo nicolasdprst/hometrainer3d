@@ -1,5 +1,6 @@
 import { clamp, mod } from '../math.js'
 import { keepClear } from './crowd.js'
+import { nearGate } from '../simulation/segments.js'
 
 // Repères d'auteur, sans état partagé entre le worker et le fil principal.
 // Les ouvrages suivent les points de contrôle de la Corniche quand le choix
@@ -25,7 +26,7 @@ export function landmarks(route) {
   }
   function line(first, size, lamps = false) {
     for (let i = first; i < first + size; i++) {
-      if (!available(i)) continue
+      if (!available(i) || nearGate(route,(i+.5)*span,span*.5+5)) continue
       if (lamps) sectors[i].lamps = true
       else sectors[i].poles = true
     }

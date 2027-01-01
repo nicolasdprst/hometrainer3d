@@ -52,7 +52,7 @@ export function atmosphereUniforms(clouds, biome, high) {
     uSkyLow: param(new Color()), uSkyHigh: param(new Color()), uSkyTop: param(new Color()),
     uMist: param(new Color()), uCloudColor: param(new Color()), uRock: param(new Color()),
     uWater: param(new Color()), uWaterline: param(new Color()), uHalo: param(new Color()), uSun: param(new Vector3()),
-    uClock: param(0), uOvercast: param(0), uNight: param(0), uRain: param(0),
+    uRoof: param(0), uClock: param(0), uOvercast: param(0), uNight: param(0), uRain: param(0),
     uSnow: param(0), uHaze: param(0), uNoise: param(clouds), uDetail: param(Number(high)),
     uObserver: param(new Vector3()), uFill: param(new Vector3()), uFillLight: param(new Color()),
     uAltitude: param(new Vector2(...region.altitude)), uLagoon: param(new Color()),
@@ -134,7 +134,7 @@ export function precipitation(uniforms) {
     transparent: true, depthWrite: false, uniforms,
     vertexShader: `
       attribute vec4 seed;
-      uniform float uClock, uSnow, uRain;
+      uniform float uClock, uSnow, uRain, uRoof;
       varying vec2 local;
       varying float strength;
       void main() {
@@ -149,7 +149,7 @@ export function precipitation(uniforms) {
         vec3 delta = mod(center-cameraPosition + .5*span, span) - .5*span;
         vec3 pos = mat3(viewMatrix)*delta;
         float z = -pos.z;
-        strength = smoothstep(1.35,3.8,z)*(1.-smoothstep(10.,15.4,z)) * (.44+.56*seed.x) * mix(uRain, uSnow, snow);
+        strength = smoothstep(1.35,3.8,z)*(1.-smoothstep(10.,15.4,z)) * (.44+.56*seed.x) * mix(uRain, uSnow, snow) * (1.-uRoof);
         vec2 size = mix(vec2(.016,.256),vec2(.046),snow) * (.79 + seed.x * .58);
         pos.xy += position.xy * size;
         pos.x += position.y * (1.-snow) * .029;

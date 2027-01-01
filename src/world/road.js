@@ -2,6 +2,7 @@ import { DoubleSide, MeshLambertMaterial, RepeatWrapping } from 'three'
 import { TAU, clamp, randomSeed } from '../math.js'
 import { Batch, point, tint, up, yaw } from './geometry.js'
 import { paintedTexture } from './sky.js'
+import { shelter } from './landmarks.js'
 
 export const HALF_WIDTH = 3.8
 const SHOULDER = 4.52
@@ -45,14 +46,16 @@ function asphalt() {
       ctx.fillStyle = i % 2 ? '#f5dab841' : '#37354252'
       ctx.fillRect(i % 3 ? x : w - x, rand() * h, 1 + 3 * rand(), 1 + 4 * rand())
     }
-    grit(ctx, w, h, rand, 10)
+    grit(ctx, w, h, rand, 24)
   })
 }
 
-function grit(ctx, w, h, rand, strength) {
+// Les grains et les petites cavités sont intégrés à la texture une fois.
+// Les mipmaps du revêtement les filtrent ensuite à incidence rasante.
+function grit(ctx, w, h, rand, strength, pits = .024, depth = 48) {
   const data = ctx.getImageData(0, 0, w, h)
   for (let i = 0; i < data.data.length; i += 4) {
-    const diff = (rand() + rand() + rand() - 1.5) * strength - (rand() < 0.012 ? strength : 0)
+    const diff = (rand() + rand() + rand() - 1.5) * strength - (rand() < pits ? depth : 0)
     for (let k = 0; k < 3; k++) data.data[i + k] += diff
   }
   ctx.putImageData(data, 0, 0)
@@ -77,7 +80,7 @@ function stone() {
         x += d
       }
     }
-    grit(ctx, w, h, rand, 9)
+    grit(ctx, w, h, rand, 9, .012, 9)
   })
 }
 
@@ -123,10 +126,25 @@ export function buildAsphalt(route, from, to) {
   return b
 }
 
+// Le rouge reste réservé au raccord de surface. Le vert exprime l'accès
+// au ciel, le bleu la tache du luminaire le plus proche et son côté.
+export function roadLighting(b, start, count, s, work, lights) {
+  let pool = 0
+  for (const [station,side] of lights) {
+    const falloff = Math.max(0, 1-((station-s)/(side ? 8.6 : 5.2))**2)
+    if (falloff*falloff > Math.abs(pool)) pool = falloff*falloff*(side||1)
+  }
+  const cover = shelter(work,s)
+  for (let j=start;j<start+count;j++) {
+    b.colors[j*3+1] = 1-cover
+    b.colors[j*3+2] = 1+pool
+  }
+}
+
 export function shoulder(terrain, a, b, side, color) {
   const v = (p, width, offset) => point(p, width * side, offset)
-  terrain.quad(v(a, HALF_WIDTH - 0.2, -0.027), v(b, HALF_WIDTH - 0.2, -0.027),
-    v(b, SHOULDER, -0.061), v(a, SHOULDER, -0.061), tint(color, 0.79), color, 1)
+  terrain.ground(v(a, HALF_WIDTH - 0.2, -0.027), v(b, HALF_WIDTH - 0.2, -0.027),
+    v(b, SHOULDER, -0.061), v(a, SHOULDER, -0.061), tint(color, 0.73), color)
 }
 
 export function parapet(stone, solid, a, b, side, length, height = 0.58) {
@@ -234,6 +252,6 @@ function countryRoad(paved) {
       ctx.fillStyle = rand() > .33 ? '#fffcecce' : '#b59570ad'
       ctx.fillRect(x, y, size * .86, size * .55)
     }
-    grit(ctx, w, h, rand, paved ? 14 : 23)
+    grit(ctx, w, h, rand, paved ? 32 : 46)
   })
 }

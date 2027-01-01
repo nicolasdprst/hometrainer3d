@@ -1,6 +1,7 @@
 import { coast } from './palettes.js'
+import { nearGate } from '../simulation/segments.js'
 import { clamp, mix, TAU, randomSeed } from '../math.js'
-import { inlandSector } from './inland.js'
+import { crossSection, inlandSector } from './inland.js'
 import { lerp, point, tint } from './geometry.js'
 import { chevron, parapet, rail, reflector } from './road.js'
 import { biome, pennants, terrace, promenade } from './biome.js'
@@ -45,6 +46,12 @@ function edge(route, s) {
   return { left, right, cliff }
 }
 
+export function coastBanks(route, branch, s) {
+  if (branch) return { [-1]: crossSection(route,branch,edge,s,-1), 1: crossSection(route,branch,edge,s,1) }
+  const {left,right} = edge(route,s)
+  return { [-1]: left, 1: right }
+}
+
 export function coastShore(route, s) {
   if (route.branchAt?.(s)) return null
   const { left } = edge(route, s)
@@ -73,7 +80,7 @@ export function coastSector(context) {
   const zone = biome(route, mid, cliff, inlet)
   const village = !farm && zone.village > .35 && zone.sport < .5
   const grove = randomSeed(index * 24317 + 435)
-  if (zone.sport > .8 && index % 2 === 0) pennants(solid, route, mid, index)
+  if (zone.sport > .8 && index % 2 === 0) pennants(solid, route, index === 0 ? to-2 : mid, index)
   const density = Math.sin(mid / 91) + Math.cos(mid / 37)
   const clearing = !village && !farm && density < -.85 && cliff < .72 && index % 2 === 0 &&
     !keepClear(route, mid) && Math.abs(route.at(mid).curve) <= .01 && index % 23 !== 9
@@ -114,7 +121,7 @@ export function coastSector(context) {
     const a = route.at(s - step), b = route.at(s)
     if (railing) rail(solid, a, b, -1)
     else parapet(stone, solid, a, b, -1, step, index % 4 === 3 ? 0.36 : 0.544)
-    if (i % 6 === 0) reflector(solid, a, 1)
+    if (i % 6 === 0 && !nearGate(route,s-step,25)) reflector(solid, a, 1)
     if (i % 4 === 0 && Math.abs(a.curve) > 0.0105) {
       chevron(solid, a, -Math.sign(a.curve))
     }
@@ -197,7 +204,10 @@ export function coastSector(context) {
         shrub(nature, grove, point(p, 7.55, .17, side * 4.1), .87, true, high)
       }
       cypress(nature, rand, point(p, 8.15, .16, 6), 6.7 + rand() * 3.64)
-      if (i !== 1) lampPost(solid, p, -1, 4.7, -.05)
+      if (i !== 1) {
+        lampPost(solid, p, -1, 4.7, -.05)
+        context.lights.push([mix(from,to,(i+.5)/3),-1])
+      }
       if (high && i === 1 && inlet > .3) palmTree(nature, rand, point(p, -5.3, -.25, 3), 6.4 + rand() * 2.2)
     }
     pennants(solid, route, mid, index)
@@ -211,7 +221,7 @@ export function coastSector(context) {
     else cypress(nature, grove, foot, 5.39 + grove() * 5.24)
   }
 
-  if (index % 13 === 0 || index % 13 === 8) {
+  if ((index % 13 === 0 || index % 13 === 8) && !nearGate(route,from+7.63,48)) {
     const p = route.at(from + 7.63)
     stonePine(nature, rand, point(p, -5.08, -0.56), 9.91, high)
     shrub(nature, rand, point(p, -4.98, -0.37), 1.27, true, high)

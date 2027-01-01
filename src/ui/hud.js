@@ -6,6 +6,7 @@ import { icon } from './icons.js'
 import { duration, escape, number, rangeFill, setText, slope } from './format.js'
 import { createWheelGuide, wheelGuide } from './wheelGuide.js'
 import { createMap, profile } from './charts.js'
+import { createSegmentPanel, segmentPanel } from './segment.js'
 
 const weather = {
   clear: ['Sun', 'Soleil'], clouds: ['Cloud', 'Nuages'], mist: ['CloudFog', 'Brume'],
@@ -76,6 +77,7 @@ export class Hud {
           </div>
           ${profile(ride.route, true)}
         </div>
+        ${segmentPanel}
         <div class="workout-panel ride-panel" ${ride.workout ? '' : 'hidden'}>
           <div class="workout-head">
             <span class="workout-title">${ride.workout ? escape(ride.workout.name) : ''}</span>
@@ -110,6 +112,7 @@ export class Hud {
     this.wattsBox = el.querySelector('.watts')
     this.notice = el.querySelector('.race-message')
     this.updatePosition = createMap(ride.route, el.querySelector('.map-wrap'), ride.bots.length <= 10 ? ride.bots : [])
+    this.updateSegment = createSegmentPanel(el.querySelector('.segment-panel'), ride.route)
     this.playerRanking = el.querySelector('[data-ranking="player"]')
     this.rankings = { ahead: el.querySelector('[data-ranking="ahead"]'), behind: el.querySelector('[data-ranking="behind"]') }
     if (demo) {
@@ -173,15 +176,10 @@ export class Hud {
     setText(fields.heartRate, number(metrics.heartRate))
     fields.heartRate.parentElement.hidden = metrics.heartRate == null
     setText(fields.cadence, number(metrics.cadence))
-    if (route.branchAt) {
-      const branch = route.branchAt(rider.distance)
-      const surface = route.surfaceAt(rider.distance)
-      const suffix = surface === "gravel" ? " · Strade Bianche" : surface === "cobbles" ? " · Pavés" : ""
-      setText(fields.mapTitle, branch ? branch.name + suffix : route.name)
-    }
+    const active = this.updateSegment(rider)
     setText(fields.distance, number(rider.distance / 1000, 2))
     setText(fields.gain, number(gain))
-    setText(fields.slope, slope(rider.road.grade))
+    setText(fields.slope, slope(rider.road.grade, active ? 2 : 1))
     setText(fields.time, duration(time))
     setText(fields.lap, route.isLoop ? 1 + Math.floor(rider.distance / route.length)
       : Math.floor(100 * rider.distance / route.length) + ' %')

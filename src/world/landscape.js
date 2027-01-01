@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, Sphere } from 'three'
 import { mod } from '../math.js'
 import { sectorSigns } from './sectorSigns.js'
+import { raceMaterial } from './raceArt.js'
 import { roadMaterials } from './road.js'
 import { Environment } from './environment.js'
 import { buildSector } from './sector.js'
@@ -38,6 +39,7 @@ export class Landscape {
     this.count = Math.round(route.length / 52)
     this.span = route.length / this.count
     this.materials = roadMaterials(anisotropy, route.branches)
+    this.materials.race = raceMaterial(route, anisotropy)
     if (route.branches) this.materials.sign = sectorSigns(route.branches)
     if (route.id === 'riviera' && import.meta.env?.MODE !== 'portable') {
       this.assets = new Environment()

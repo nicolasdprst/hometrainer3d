@@ -3,11 +3,15 @@ import { randomSeed } from '../math.js'
 import { NatureBatch, windMargin } from './nature.js'
 import { Batch } from './geometry.js'
 import { house } from './architecture.js'
-import { buildAsphalt, shoulder } from './road.js'
-import { coastGround, coastSector } from './coast.js'
-import { highlandGround, highlandSector } from './highlands.js'
+import { buildAsphalt, shoulder, roadLighting } from './road.js'
+import { coastBanks, coastGround, coastSector } from './coast.js'
+import { highlandBanks, highlandGround, highlandSector } from './highlands.js'
 import { approachSign } from './sectorSigns.js'
-import { crowdSector } from './crowd.js'
+import { crowdSector, keepClear } from './crowd.js'
+import { landmarks } from './landmarks.js'
+import { crossing } from './crossings.js'
+import { roadside } from './roadside.js'
+import { raceFurniture } from './race.js'
 
 // La même géométrie déterministe sert au chargement initial et au worker.
 // Aucun accès au DOM ni au contexte WebGL dans la génération du relief.
@@ -19,22 +23,41 @@ export function buildSector(route, index, span, high, placements = []) {
   const stone = new Batch({ uv: true })
   const surface = route.surfaceAt?.((from + to) / 2) ?? 'asphalt'
   const asphalt = buildAsphalt(route, from, to)
+  const verge = route.id === 'alpine' ? 0xbfb490 : route.id === 'forest' ? 0xad895e : 0xcbb598
   const n = Math.ceil(span / 1.9)
   for (let i = 0; i < n; i++) {
     const a = route.at(from + span * i / n)
     const b = route.at(from + span * (i + 1) / n)
-    for (const side of [-1, 1]) shoulder(nature, a, b, side, 0xcbb598)
+    for (const side of [-1, 1]) shoulder(nature, a, b, side, verge)
   }
-  const decorate = route.id === 'riviera' ? coastSector : highlandSector
-  decorate({ route, from, to, index, rand, nature, solid, stone, high, placements })
+  const plan = landmarks(route)
+  const { work } = plan.sectors[index]
+  const branch = route.branchAt?.((from+to)/2)
+  const lights = []
+  const ctx = { route, from, to, index, rand, nature, solid, stone, high, placements, lights }
+  if (work) {
+    crossing(ctx, work, s => route.id === 'riviera' ? coastBanks(route,branch,s) : highlandBanks(route,s))
+  } else {
+    nature.tufts = randomSeed(index * 987 + 5761)
+    nature.lush = high
+    const decorate = route.id === 'riviera' ? coastSector : highlandSector
+    decorate(ctx)
+    if (!keepClear(route,(from+to)/2)) roadside(ctx,plan)
+  }
+  if (lights.length || work?.covered) {
+    for (let i=0; i<=n; i++) roadLighting(asphalt,2*i,2,from+span*i/n,work,lights)
+  }
   for (const item of placements) {
     if (item.height > 2) nature.anchor(item.position, item.farmhouse ? 6 : item.height * .56)
   }
   const crowd = new Batch()
+  const race = raceFurniture(route, from, to)
   const terrain = route.id === 'riviera' ? coastGround : highlandGround
-  const wave = route.branchAt?.((from + to) / 2) ? [] : crowdSector({ route, from, to, index, high, crowd, solid, nature, placements, ground: (s, side, w) => terrain(route, s, side, w) })
+  const wave = crowdSector({ ...ctx, crowd, gates: race?.gates, onlyGates: work || branch,
+    ground: (s, side, w) => terrain(route, s, side, w) })
   // Silhouette de fond et de secours si le GLB de ferme est indisponible.
   const batches = { [surface]: asphalt, nature, solid, stone, crowd }
+  if (race) batches.race = race
   const building = placements.find(item => item.farmhouse)
   if (building) {
     const p = route.at(from + building.s)
@@ -60,6 +83,7 @@ export function buildSector(route, index, span, high, placements = []) {
     }
     geometry.computeBoundingSphere()
     if (kind === 'nature') geometry.boundingSphere.radius += windMargin
+    if (batch.flight) geometry.boundingSphere.radius += batch.flight
     meshes[kind] = geometry
   }
   return meshes

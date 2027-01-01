@@ -208,10 +208,10 @@ const panorama = `
   }
 `
 
-function skyDome(u, alpine) {
+function skyDome(u, alpine, ventoux) {
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false, depthTest: true,
-    uniforms: { ...u, alpine: { value: alpine } },
+    uniforms: { ...u, alpine: { value: alpine }, ventoux: { value: ventoux } },
     vertexShader: `
       varying vec3 direction;
       void main() {
@@ -223,7 +223,7 @@ function skyDome(u, alpine) {
     fragmentShader: panorama + `
       varying vec3 direction;
       uniform sampler2D uNoise;
-      uniform bool alpine;
+      uniform bool alpine, ventoux;
       uniform float uClock, uOvercast, uNight, uHaze, uDetail;
       uniform vec3 uSun, uSkyLow, uSkyHigh, uSkyTop, uMist, uCloudColor, uHalo;
 
@@ -297,7 +297,9 @@ function skyDome(u, alpine) {
         sky = mix(sky, mix(uHalo,core,.63), clear * bloom * (1.-.68*uNight));
         sky += vec3(.061,.041,.016)*glow*(1.-uNight)*exp(-radius*17.);
         sky = mix(sky,core,disc*clear);
-        float my = alpine ? (d.y+.27)/.78 : d.y*3.125;
+        // Les crêtes du Ventoux révèlent les vallées sous la ligne d'horizon.
+        float basin = ventoux ? smoothstep(350.,1450.,cameraPosition.y) : 0.;
+        float my = alpine ? (d.y+.27)/.78 : (d.y + .176*basin) * mix(3.125,2.4,basin);
         // Le bord haut de la texture est transparent. Garder la lecture
         // hors d'un branchement variable pour des dérivées de mipmap valides
         // sur les pixels qui chevauchent la limite du panorama.
@@ -305,7 +307,12 @@ function skyDome(u, alpine) {
         vec3 farColor = mix(mountain.rgb,uHalo,.18*glow*(1.-uNight));
         float valleyMist = .36*(1.-smoothstep(-.012,.084,d.y));
         farColor = mix(farColor,uMist,min(1.,uHaze+.09+valleyMist));
-        if (!alpine) farColor = mix(uWaterline,farColor,smoothstep(.0,.022,h));
+        if (ventoux) {
+          vec4 ridge = relief(u+.367, (d.y+.49)*1.61);
+          vec3 valley = mix(ridge.rgb*vec3(.63,.86,.87),uMist,.24+.67*uHaze);
+          float depth = smoothstep(.005,.235,-d.y);
+          farColor = mix(farColor,valley,basin*ridge.a*depth);
+        } else if (!alpine) farColor = mix(uWaterline,farColor,smoothstep(.0,.022,h));
         sky = mix(sky,farColor,mountain.a);
         sky = mix(sky,uMist,uHaze*(1.-smoothstep(.0,.29,h)));
         gl_FragColor = vec4(sky,1.);
@@ -389,7 +396,7 @@ export class Atmosphere {
     this.uniforms = atmosphereUniforms(this.clouds, biome, quality === 'high')
     this.horizon = horizonTexture(biome)
     this.uniforms.peaks = { value: this.horizon }
-    this.sky = skyDome(this.uniforms, biome === 'alpine')
+    this.sky = skyDome(this.uniforms, biome === 'alpine', biome === 'mont-ventoux-bedoin')
     this.sea = seaSurface(this.uniforms)
     this.fall = precipitation(this.uniforms)
     this.shadowRight = new Vector3()

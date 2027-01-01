@@ -153,12 +153,36 @@ export function palmTree(b, rand, p, h = 7) {
   b.leaves(start, top[1] - 1, 1.6, 166)
 }
 
-export function lampPost(b, p, side, lateral, y) {
+// Dans les lots d'architecture, le signe du bleu indique la lumière
+// précalculée des luminaires et des parois protégées du soleil.
+export function paintedLight(hex, intensity) {
+  const col = tint(hex, intensity)
+  col.b = -col.b
+  return col
+}
+
+export function lampPost(b, p, side, lateral, y, tall = false) {
   const angle = yaw(p)
-  const at = (across, h, along) => point(p, side * (lateral + across), y + h, along)
-  b.tube(at(0, 0, 0), at(0, 4.1, 0), 0.07, 0x262c34, 5, 0.045)
-  b.box(at(-0.28, 4.05, 0), 0.65, 0.08, 0.08, 0x262c34, angle)
-  b.box(at(-0.55, 3.88, 0), 0.24, 0.3, 0.24, 0xffe49e, angle)
+  const at = (out, h) => point(p, side*(lateral+out), y+h)
+  const iron = tall ? 0x445661 : 0x2d4342
+  const brass = 0xc49b61, glow = paintedLight(0xffdf99,1.8)
+  const h = tall ? 6.4 : 4.77
+  b.tube(at(0,-.57),at(0,h),.092,iron,6,.053)
+  b.tube(at(0,-.35),at(0,.61),.18,iron,6,.136)
+  b.tube(at(0,.61),at(0,.71),.15,brass,6)
+  if (tall) {
+    b.tube(at(0,h-.68),at(-1.6,h+.08),.065,iron,5)
+    b.tube(at(-1.6,h+.08),at(-2.28,h+.08),.06,iron,5)
+    b.box(at(-2.48,h),.88,.18,.38,iron,angle)
+    b.box(at(-2.48,h-.13),.79,.084,.33,glow,angle)
+    return
+  }
+  b.tube(at(0,h-.78),at(-.59,h-.12),.046,iron,5)
+  b.box(at(-.41,h-.07),1.2,.094,.1,iron,angle)
+  b.tube(at(0,h),at(0,h+.19),.111,brass,5,.018)
+  b.tube(at(-.84,h-.39),at(-.84,h-.1),.385,iron,6,.061)
+  b.tube(at(-.84,h-.87),at(-.84,h-.39),.148,glow,6,.285)
+  b.tube(at(-.84,h-1.08),at(-.84,h-.87),.049,iron,6,.213)
 }
 
 export function pier(b, p, side, lateral, y) {

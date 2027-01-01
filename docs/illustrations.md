@@ -2,6 +2,8 @@
 
 Création originale pour VeloSim avec l’outil intégré ImageGen, puis encodage local en WebP. Ces images servent uniquement à l'interface. L'univers 3D, ses modèles et ses textures sont calculés dans le navigateur.
 
+Les quatre fichiers `*-preview.webp` sont des vues du moteur sans interface ni cycliste. La commande `npm run previews` les régénère à partir de la Corniche, du lac, du col et du Ventoux.
+
 ## public/art/riviera.webp
 
 Use case: stylized-concept. Asset type: full bleed background illustration for an original premium indoor cycling game menu, 16:9 horizontal widescreen, high resolution. ONLY THE ARTWORK, absolutely no typography or UI.

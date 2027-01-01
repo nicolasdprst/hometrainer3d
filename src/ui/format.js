@@ -11,9 +11,10 @@ export function duration(seconds) {
   const hours = Math.floor(seconds / 3600)
   return (hours ? hours + ':' : '') + part(seconds % 3600 / 60) + ':' + part(seconds % 60)
 }
-export function slope(value) {
-  const grade = Math.round(value * 10) / 10
-  return (grade > 0 ? '+' : '') + number(grade, 1)
+export function slope(value, decimals = 1) {
+  const scale = 10 ** decimals
+  const grade = Math.round(value * scale) / scale
+  return (grade > 0 ? '+' : '') + number(grade, decimals)
 }
 
 export function rangeFill(input) {

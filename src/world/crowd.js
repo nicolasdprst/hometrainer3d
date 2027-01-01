@@ -1,6 +1,7 @@
 // Spectateurs au bord des trois circuits. Géométrie déterministe, sans DOM :
 // elle est générée par le worker comme le reste du secteur.
 import { TAU, mix, clamp, mod, randomSeed } from '../math.js'
+import { nearGate } from '../simulation/segments.js'
 import { point, yaw } from './geometry.js'
 import { pick } from './vegetation.js'
 
@@ -221,10 +222,35 @@ function pad(b, a, z, side, inner, outer, ya, yz) {
   }
 }
 
+// Quelques goélands au-dessus de la baie et des martinets près des cols.
+// Réutiliser le lot déjà animé des spectateurs et ses quatre composantes.
+function flock(batch, motion, route, s, index) {
+  const rand = randomSeed(401 + index*519)
+  const coast = route.id === 'riviera'
+  const color = coast ? 0xf6edd8 : 0x4c4952
+  for (let i=0; i<5; i++) {
+    const center = point(route.at(s), -15 - rand()*9, 8 + rand()*4, 16 + i*2.7)
+    const phase = 32 + rand()*.73 + index%5
+    const scale = .68 + .43*rand()
+    function vertex(x,y,z) {
+      const dx=x*scale, dz=z*scale
+      const k=batch.vertex([center[0]+dx,center[1]+y*scale,center[2]+dz],color)
+      motion[k]=[dx,y,dz,phase]
+      return k
+    }
+    const beak=vertex(0,0,.33), tail=vertex(0,.04,-.43)
+    for (const side of [-1,1]) {
+      const wing=vertex(.48*side,.17,.12), joint=vertex(.36*side,.08,-.13)
+      const tip=vertex(1.02*side,.14,-.27)
+      batch.indices.push(beak,tail,joint,joint,wing,beak,joint,tip,wing)
+    }
+  }
+  batch.flight = 10
+}
+
 // ground(s, side, lateral) : hauteur du terrain relative à la route.
-export function crowdSector({ route, from, to, index, high, crowd, solid, nature, ground, placements }) {
+function spectators({ route, from, to, index, high, crowd, solid, nature, ground, placements }, motion) {
   const rand = randomSeed(index * 9277 + 1931)
-  const motion = []
   const level = -0.05
   const stand = (s, side, w) => Math.max(level, ground(s, side, w))
   // Un petit groupe en premier rang, sur le bas-côté opposé au muret.
@@ -232,7 +258,7 @@ export function crowdSector({ route, from, to, index, high, crowd, solid, nature
   if (fans) {
     const phase = randomSeed(0x46414e + index * 8951)
     for (let i = 0; i < (high ? 2 : 1); i++) {
-      const s = 17 + 1.8 * i, p = route.at(from + s)
+      const s = 15 + 1.4 * i, p = route.at(from + s)
       const farmer = (index + i) % 2 === 0
       placements.push({
         id: farmer ? 'modular_men/Farmer' : 'modular_women/Casual',
@@ -251,7 +277,8 @@ export function crowdSector({ route, from, to, index, high, crowd, solid, nature
       }
     }
     for (let s = from; s < to; s += 0.82) {
-      if (fans && side === 1 && s > from + 15.8 && s < from + (high ? 20 : 18.2)) continue
+      if (nearGate(route,s,2.4)) continue
+      if (fans && side === 1 && s > from + 14 && s < from + (high ? 17.4 : 16.2)) continue
       const density = crowdDensity(route, s)
       for (let row = 0; row < (high ? 2 : 1); row++) {
         if (rand() >= density * (row ? 0.3 : 0.65)) continue
@@ -274,7 +301,7 @@ export function crowdSector({ route, from, to, index, high, crowd, solid, nature
   }
   // Petits groupes isolés entre les grandes zones.
   const s = mix(from, to, rand()), side = rand() < 0.5 ? -1 : 1
-  if (rand() < 0.3 && !keepClear(route, s)) {
+  if (rand() < 0.3 && !keepClear(route, s) && !nearGate(route,s,25)) {
     const size = 1 + Math.floor(rand() * 3)
     for (let i = 0; i < size; i++) {
       const at = s + i * 0.8, lateral = 4.7 + rand() * 0.2
@@ -282,7 +309,45 @@ export function crowdSector({ route, from, to, index, high, crowd, solid, nature
       spectator(crowd, motion, rand, route.at(at), side, lateral, stand(at, side, lateral))
     }
   }
-  const wave = new Float32Array(crowd.vertices.length / 3 * 4)
+  if (crowd.vertices.length && route.id!=='forest' && index%2===1 && crowdDensity(route,from+18)>.5) {
+    flock(crowd,motion,route,from+12,index)
+  }
+}
+
+// Petits groupes derrière les panneaux, uniquement là où le parcours
+// n'a pas déjà de public. Garder l'espace des haubans et des pancartes.
+function supporters({ route, high, crowd, ground }, motion, gate) {
+  const {s, type} = gate
+  const open = !route.isLoop
+  const branch = gate.theme === 'gravel' || gate.theme === 'cobbles'
+  if (!open && !branch && crowdDensity(route,s) > 0) return
+  const rand = randomSeed(5219 + Math.round(s)*639)
+  const finish = type === 'finish', start = type === 'start'
+  const n = (high ? 9 : 6) * (finish || start ? 2 : 1)
+  const lateral = open ? 4.12 : 4.76
+  const level = (at, side) => open ? -.18 : branch ? -.05 : ground(at,side,lateral)
+  for (const side of [-1,1]) {
+    for (let i=0; i<n; i++) {
+      const d = start && i >= n/2 ? 4+i-n/2 : -3.2-i*(finish ? 1.92 : 1.13)
+      const at = s+d+rand()*.36
+      if (start && side < 0 && Math.abs(at-15)<.65) continue
+      if (start && side > 0 && Math.abs(at-26)<.65) continue
+      if (branch && side>0 && type === 'entry' && Math.abs(d+9)<1.9) continue
+      if (finish && Math.abs(d+17)<1.1) continue
+      spectator(crowd,motion,rand,route.at(at),side,lateral+rand()*.12,level(at,side))
+    }
+    if (finish || start || side < 0) {
+      const at = s-(finish ? 14 : 6.7)
+      bigFlag(crowd,motion,rand,route.at(at),side,lateral+.45,level(at,side))
+    }
+  }
+}
+
+export function crowdSector(ctx) {
+  const motion = []
+  if (!ctx.onlyGates) spectators(ctx,motion)
+  if (ctx.gates) for (const gate of ctx.gates) supporters(ctx,motion,gate)
+  const wave = new Float32Array(ctx.crowd.vertices.length / 3 * 4)
   motion.forEach((m, i) => m && wave.set(m, i * 4))
   return wave
 }

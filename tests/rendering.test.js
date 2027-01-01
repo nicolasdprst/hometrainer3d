@@ -5,6 +5,8 @@ import { climateAt } from '../src/simulation/climate.js'
 import { circuits, rivieraRoute } from '../src/simulation/circuits.js'
 import { RideRenderer } from '../src/world/renderer.js'
 import { buildSector } from '../src/world/sector.js'
+import { landmarks, shelterAt } from '../src/world/landmarks.js'
+import { keepClear } from '../src/world/crowd.js'
 import { windMargin } from '../src/world/nature.js'
 import { applyWeather, atmosphereUniforms } from '../src/world/weather.js'
 import { lakeLevel, shoreSpan, shoreTexture } from '../src/world/shore.js'
@@ -101,5 +103,36 @@ test('résolution adaptative sur chaque parcours, seuils et bornes stables', () 
     assert.equal(engine.resolution, .85)
     frames(1/60, 480)
     assert.equal(engine.resolution, 1)
+  }
+})
+
+test('ouvrages sans emprise sur la chaussée, les parkings et les spectateurs', () => {
+  for (const route of [...circuits,rivieraRoute(15)]) {
+    const plan = landmarks(route)
+    assert.ok(plan.sectors.some(s => s.work?.covered))
+    assert.ok(plan.sectors.some(s => s.work && !s.work.covered))
+    assert.ok(plan.sectors.some(s => s.poles))
+    assert.ok(plan.sectors.some(s => s.lamps))
+    for (const [i,{work}] of plan.sectors.entries()) {
+      if (!work) continue
+      const { span } = plan
+      for (let k=0;k<=10;k++) assert.equal(keepClear(route,(i+k/10)*span),false)
+      const meshes = buildSector(route,i,span,false)
+      const road = meshes[route.surfaceAt?.((i+.5)*span) ?? 'asphalt']
+      const { position, color } = road.attributes
+      const mid = (work.entrance+work.exit)/2
+      assert.equal(shelterAt(plan,mid+route.length),Number(work.covered))
+      assert.equal(shelterAt(plan,work.start),0)
+      for (let j=0;j<position.count;j+=2) {
+        const s = span*(i+j/(position.count-2))
+        const p = route.at(s)
+        assert.ok(Math.abs(position.getY(j)-p.y)<.001)
+        assert.ok(Math.abs(1-color.getY(j)-shelterAt(plan,s))<.0001)
+      }
+      for (const g of Object.values(meshes)) {
+        assert.ok(Number.isFinite(g.boundingSphere.radius))
+        g.dispose()
+      }
+    }
   }
 })

@@ -26,6 +26,22 @@ const shots = [
   ['gorges', 3, 9410, 0, 0],
   ['bedoin', 4, 90, 0, 0],
   ['ventoux', 4, 19000, 0, 1],
+  ['vignes', 4, 2790, 0, 0],
+  ['saint-esteve', 4, 8830, 0, 0],
+  ['reynard', 4, 15152, 0, 0],
+  ['tempetes', 4, 20415, 0, 0],
+  ['observatoire', 4, 21180, 0, 1],
+  ['pont', 0, 709, 0, 1],
+  ['suspendu', 0, 754, 0, 0],
+  ['tunnel', 0, 2630, 0, 0],
+  ['voute', 0, 2676, 0, 0],
+  ['lampes', 0, 230, 465, 0],
+  ['lignes', 0, 461, 0, 1],
+  ['treillis', 1, 978, 111, 1],
+  ['viaduc', 1, 3271, 111, 0],
+  ['arc', 2, 3206, 0, 1],
+  ['galerie', 2, 5744, 0, 0],
+  ['defile', 3, 9011, 0, 0],
 ]
 const [out = '.local/captures', quality = 'high', ...names] = process.argv.slice(2)
 if (!['medium', 'high'].includes(quality) || names.some(name => !shots.some(s => s[0] === name))) {

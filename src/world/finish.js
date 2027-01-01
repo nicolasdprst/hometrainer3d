@@ -34,6 +34,7 @@ const declarations = `
 `
 
 const road = `
+  float shelter = 1. - vColor.g;
   float edge = abs(vMapUv.x-.5)*2.;
   float wear = 1.-smoothstep(.75,1.,edge);
   outgoingLight *= .84+.16*wear;
@@ -59,6 +60,15 @@ const road = `
     float beam = exp(-abs(vViewPosition.x)*.51) * smoothstep(2.,6.,vViewPosition.z)
                * (1.-smoothstep(8.,28.,vViewPosition.z));
     outgoingLight += diffuseColor.rgb * vec3(.51,.68,.85) * beam * uNight;
+  }
+  if (shelter > 0.) outgoingLight = mix(outgoingLight,diffuseColor.rgb*vec3(.26,.31,.43),shelter);
+  float pool = vColor.b - 1.;
+  float lit = max(shelter,uNight);
+  if (lit > .001 && abs(pool) > .001) {
+    float x = 2.*vMapUv.x-1.;
+    float delta = x - sign(pool)*.89;
+    float cone = mix(max(0.,1.-.49*delta*delta),.68+.24*edge,shelter);
+    outgoingLight += vec3(1.05,.60,.25)*diffuseColor.rgb*cone*cone*abs(pool)*lit;
   }
 `
 const scenery = `
@@ -124,7 +134,8 @@ const shoulder = `
 
 export function finishMaterial(material, kind, uniforms, range = 0) {
   const windows = kind === 'solid' ? `
-    if (uNight>.01 && (distance(diffuseColor.rgb,vec3(.016,.051,.091))<.013 ||
+    if (diffuseColor.b < 0.) outgoingLight = abs(diffuseColor.rgb);
+    else if (uNight>.01 && (distance(diffuseColor.rgb,vec3(.016,.051,.091))<.013 ||
         distance(diffuseColor.rgb,vec3(.056,.095,.138))<.013)) {
       outgoingLight = mix(outgoingLight,vec3(.98,.55,.175),smoothstep(.15,.83,uNight));
     }
@@ -132,15 +143,28 @@ export function finishMaterial(material, kind, uniforms, range = 0) {
   if (range || material.defines?.SECTOR_TIERS) material.alphaToCoverage = uniforms.uMultisampled.value
   const plants = kind === 'nature' || kind === 'foliage'
   const pavement = kind === 'asphalt' || material.userData.asphalt
-  const effects = pavement ? road : kind === 'cyclist' ? 'outgoingLight += diffuseColor.rgb * uNight * .36;' : scenery + windows
+  const bike = `
+    outgoingLight += diffuseColor.rgb * uNight * .36;
+    if (uShelter > .001) {
+      float overhead = saturate(.53+.47*dot(normal,viewMatrix[1].xyz));
+      vec3 vault = diffuseColor.rgb * mix(vec3(.18,.22,.33),vec3(.89,.68,.45),overhead);
+      outgoingLight = mix(outgoingLight,vault+.13*reflectedLight.indirectSpecular,uShelter);
+    }
+  `
+  if (kind === 'cyclist') material.userData.cover = { value: 0 }
+  const effects = pavement ? road : kind === 'cyclist' ? bike : scenery + windows
   material.customProgramCacheKey = () => 'velosim-' + kind + (range ? '-range' : '')
   const detail = surface[kind]
   // Après les effets existants, pour ne pas fausser la détection des fenêtres.
   const shade = detail ? 'outgoingLight *= tone;\n' : ''
   material.onBeforeCompile = shader => {
     if (kind === 'ground') {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
-        'diffuseColor *= texture2D(map, vMapUv, 1.5);').replace('#include <color_fragment>', '')
+      shader.uniforms.uScree = { value: material.userData.scree }
+      shader.fragmentShader = 'uniform sampler2D uScree;\n' + shader.fragmentShader.replace('#include <map_fragment>',
+        'diffuseColor *= texture2D(map, vMapUv, .35);').replace('#include <color_fragment>', '')
+    }
+    if (kind === 'asphalt') {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.r;')
     }
     if (material.userData.asphalt) {
       shader.uniforms.uAsphalt = { value: material.userData.asphalt }
@@ -163,7 +187,8 @@ export function finishMaterial(material, kind, uniforms, range = 0) {
     if (kind === 'cyclist') {
       shader.vertexShader = 'attribute float rough;\nvarying float vRough;\n' + shader.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRough = rough;')
-      shader.fragmentShader = 'varying float vRough;\n' + shader.fragmentShader
+      shader.uniforms.uShelter = material.userData.cover
+      shader.fragmentShader = 'uniform float uShelter; varying float vRough;\n' + shader.fragmentShader
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(vRough, .29, .94);')
     }
     Object.assign(shader.uniforms, uniforms)
@@ -180,7 +205,16 @@ export function finishMaterial(material, kind, uniforms, range = 0) {
       // Encouragements : sautillement et bras levés, sans calcul côté CPU.
       shader.vertexShader = 'attribute vec4 wave;\nuniform float uClock;\n' + shader.vertexShader
         .replace('#include <begin_vertex>',
-          '#include <begin_vertex>\n transformed += wave.xyz * (wave.w < 0. ? step(.975, fract(uClock*.31 - wave.w)) : sin(uClock*7. + wave.w));')
+          `#include <begin_vertex>
+          if (wave.w > 30.) {
+            float t = uClock*.47 + wave.w;
+            float a = cos(t), b = sin(t);
+            transformed.xz += mat2(a,b,-b,a)*vec2(8. + wave.x,wave.z) - wave.xz;
+            float flap = sin(uClock*10. + wave.w*9.) * (.16+.84*smoothstep(.35,.8,a));
+            transformed.y += .76*sin(t*2.) + flap*wave.x*wave.x*.46;
+          } else {
+            transformed += wave.xyz * (wave.w < 0. ? step(.975, fract(uClock*.31 - wave.w)) : sin(uClock*7. + wave.w));
+          }`)
     }
     // Réutiliser les échantillons MSAA pour le fondu sans passe transparente.
     // Si le navigateur refuse l’anticrénelage, garder une trame fixe.

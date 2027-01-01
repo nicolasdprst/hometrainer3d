@@ -1,11 +1,16 @@
-import { Color, DoubleSide, InstancedMesh, Mesh, MeshLambertMaterial, Object3D, SRGBColorSpace, TextureLoader } from 'three'
+import { Color, DoubleSide, Float32BufferAttribute, InstancedMesh, Mesh, MeshLambertMaterial, Object3D, SRGBColorSpace, TextureLoader } from 'three'
 import { clamp, mix, randomSeed } from '../math.js'
 import { measuredRoute } from '../simulation/catalog.js'
 import { NatureBatch, windMargin } from './nature.js'
 import { Batch, point, yaw } from './geometry.js'
-import { house } from './architecture.js'
+import { house, lampPost } from './architecture.js'
+import { powerLine } from './roadside.js'
 import { stonePine, boulder, clump, cypress } from './vegetation.js'
-import { roadMaterials } from './road.js'
+import { roadMaterials, roadLighting } from './road.js'
+import { screeTexture, verge } from './ventoux.js'
+import { raceFurniture } from './race.js'
+import { raceMaterial } from './raceArt.js'
+import { crowdSector } from './crowd.js'
 
 export async function loadMountain(base) {
   async function get(file, type = 'json') {
@@ -69,11 +74,20 @@ function tile(ground,x,z,step) {
   const b = new Batch({ uv:true })
   const n = size/step, row = n+1
   for (let j=0; j<=n; j++) for (let i=0; i<=n; i++) {
-    const X = x+i*step, Z = z+j*step
+    let X = x+i*step, Z = z+j*step
+    // Décaler les sommets intérieurs pour casser le quadrillage du MNT.
+    // Les bords de tuile et l'emprise de la route restent fixes.
+    const seed = Math.imul(X+7151,73856093) ^ Math.imul(Z-9381,19349663)
+    const fleck = (Math.imul(seed ^ (seed>>>16), 0x45d9f3b) >>> 0) / 4294967296
+    if (step === 2 && i && i<n && j && j<n) {
+      X += ((seed & 255) / 255 - .5) * .95
+      Z += (((seed >>> 8) & 255) / 255 - .5) * .95
+    }
     const { y, distance } = ground.at(X,Z)
-    const k = b.vertex([X,y,Z],0xffffff,...ground.uv(X,Z))
-    // Réutiliser le canal rouge pour raccorder le talus aux accotements.
+    const rough = clamp((distance-4.4)/6,0,1) * (.075 + .24*clamp((y-1020)/300,0,1))
+    const k = b.vertex([X,y+(fleck-.5)*rough,Z],0xffffff,...ground.uv(X,Z))
     b.colors[k*3] = distance / 16
+    b.colors[k*3+1] = fleck
     if (i && j) b.indices.push(k-row-1,k-1,k,k-row-1,k,k-row)
   }
   // Jupes aux frontières entre résolutions différentes.
@@ -84,10 +98,11 @@ function tile(ground,x,z,step) {
       p[1] -= 18
       const lower = b.vertex(p,0xffffff,...ground.uv(p[0],p[2]))
       b.colors[lower*3] = b.colors[k*3]
+      b.colors[lower*3+1] = b.colors[k*3+1]
       if (i) b.indices.push(k-stride,k,lower,k-stride,lower,lower-1)
     }
   }
-  return b.geometry()
+  return b.geometry({smooth:false})
 }
 
 function templates() {
@@ -112,8 +127,11 @@ function templates() {
   }
 }
 
+const villageLights = Array.from({length:14},(_,i) => [15+i*29,-1])
 function landmarks(route) {
   const b = new Batch(), rand = randomSeed(21)
+  for (const [s,side] of villageLights) lampPost(b,route.at(s),side,4.35,-.18)
+  for (let s=26;s<=506;s+=32) powerLine(b,route,s,s+32,1,s===506)
   const chalet = route.landmarks[2].distanceM
   for (const s of [16,54,94,142,192,246,320,405,chalet]) {
     const p = route.at(s)
@@ -135,15 +153,6 @@ function landmarks(route) {
   b.tube(axis(24),axis(28),5,0x364557,12)
   b.tube(axis(28),axis(30),5,0xf4eee1,12)
   for (let i=0; i<9; i++) b.tube(axis(30+i*3),axis(33+i*3),.75-i*.07,i%2 ? 0xffffff : 0xe94a36,8)
-  for (const {distanceM} of route.landmarks) {
-    const p = route.at(distanceM)
-    for (const side of [-1,1]) {
-      b.box(point(p,side*3.65,.55),.32,1.65,.32,0xf9f3dc,yaw(p))
-      b.box(point(p,side*3.65,1.35),.34,.4,.34,0xf6b02e,yaw(p))
-    }
-  }
-  for (let i=0; i<16; i++) for (let j=0;j<2;j++)
-    b.box(point(p,(i-7.5)*.4,-.01-j*.032,-.2-j*.4),.4,.03,.4,(i+j)%2 ? 0xffffff : 0x25272a,yaw(p))
   return b.geometry()
 }
 
@@ -153,7 +162,9 @@ export class Mountain {
     this.route = route
     route.map.anisotropy = anisotropy
     this.materials = roadMaterials(anisotropy)
+    this.materials.race = raceMaterial(route, anisotropy)
     this.materials.ground = new MeshLambertMaterial({ map:route.map,side:DoubleSide,vertexColors:true,flatShading:true })
+    this.materials.ground.userData.scree = screeTexture()
     this.shapes = templates()
     this.chunks = new Map()
     this.quality(quality)
@@ -161,6 +172,7 @@ export class Mountain {
   }
 
   quality(q) {
+    this.high = q === 'high'
     this.radius = q === 'high' ? 600 : q === 'medium' ? 480 : 360
     this.last = null
   }
@@ -197,12 +209,22 @@ export class Mountain {
     const {route} = this, w = route.routeWidthM/2
     const b = new Batch({uv:true})
     // Chaque sommet IGN est conservé. Les accotements descendent dans le MNT.
+    // Prolongement visuel du sas sous la caméra et de l'aire après la
+    // ligne. La mesure, le chronomètre et la pente s'arrêtent aux bornes.
     const rows = [from,...route.path.filter(p => p.s>from && p.s<to).map(p=>p.s),to]
+    if (!from) rows.unshift(-9)
+    if (to === route.length) rows.push(to+12)
     for (const s of rows) {
       const p = route.at(s)
+      const over = s - clamp(s,0,route.length)
+      p.x += over*p.dx
+      p.z += over*p.dz
+      p.y += over*p.grade*.01
       const k = b.vertices.length/3
       for (const [l,h,u] of [[-w-.65,-.65,0],[-w,0,0],[w,0,1],[w+.65,-.65,1]])
         b.vertex(point(p,l,h),h ? 0x9a8d7e : 0xffffff,u,s/16)
+      if (s < 440) roadLighting(b,k,4,s,null,villageLights)
+      else for (const i of [k,k+3]) b.colors[3*i+1] = b.colors[3*i+2] = 1
       if (k) for (let j=k; j<k+3; j++) b.indices.push(j-4,j-3,j+1,j-4,j+1,j)
     }
     return b.geometry()
@@ -215,13 +237,13 @@ export class Mountain {
     for (let s=from; s<to; s+=2) {
       const p = route.at(s)
       const vineyard = s>450 && s<forest
-      const mineral = p.altitude>1610
+      const mineral = p.altitude + Math.sin(s*.081)*26 > 1580
       if (Math.abs(s-chalet)<16 || s>route.length-36) continue
       for (const side of [-1,1]) {
         const rows = vineyard ? 6 : 4
         for (let i=0; i<rows; i++) {
           const vine = vineyard && s%260<190
-          if (!vine && rand() > (s<forest ? .09 : mineral ? .62 : s<chalet ? .48 : .19)) continue
+          if (!vine && rand() > (s<forest ? .09 : mineral ? .48 : s<chalet ? .48 : .19)) continue
           const type = vine ? 'vine' : mineral ? 'rock' : s<forest ? 'cypress' : 'pine'
           const lateral = vine ? 7+i*3 : 5+i*6+rand()*5
           const [x,,z] = point(p,side*lateral,0,vine ? 0 : rand()*2)
@@ -229,7 +251,13 @@ export class Mountain {
           if (distance < (type==='pine' ? 7 : 5)) continue
           obj.position.set(x,y-.13,z)
           obj.rotation.y = vine ? yaw(p) : rand()*6.28
-          obj.scale.setScalar(mineral ? .25+rand()*1.05 : .78+rand()*.45)
+          if (mineral) {
+            const scale = .16+rand()**2*(1.17+.59*Math.sin(s*.14))
+            obj.scale.set(scale*(1+rand()),scale*(.48+rand()*.51),scale)
+          } else if (type === 'pine') {
+            const h = .60+rand()*.92
+            obj.scale.set(.36+.67*h,h,.36+.67*h)
+          } else obj.scale.setScalar(.78+rand()*.45)
           obj.updateMatrix()
           ;(sets[type] ??= []).push(obj.matrix.clone())
         }
@@ -257,9 +285,38 @@ export class Mountain {
     for (let a=Math.max(0,Math.floor((s-radius)/size)*size); a<Math.min(this.route.length,s+radius); a+=size) {
       const end = Math.min(a+size,this.route.length)
       keep.add(a)
-      if (!this.chunks.has(a)) this.add(a,this.road(a,end),'asphalt')
+      if (!this.chunks.has(a)) {
+        this.add(a,this.road(a,end),'asphalt')
+        const race = raceFurniture(this.route,a,end)
+        if (race) {
+          this.add('race'+a,race.geometry(),'race')
+          const crowd = new Batch()
+          const wave = crowdSector({route:this.route,high:this.high,crowd,gates:race.gates,onlyGates:true})
+          const g = crowd.geometry()
+          g.setAttribute('wave', new Float32BufferAttribute(wave,4))
+          this.add('fans'+a,g,'crowd')
+        }
+      }
+      const event = this.chunks.get('race'+a)
+      if (event) {
+        keep.add('race'+a)
+        event.castShadow = Math.abs(a+size/2-s) < 154
+        const fans = this.chunks.get('fans'+a)
+        keep.add('fans'+a)
+        fans.visible = Math.abs(a+size/2-s) < 240
+        fans.castShadow = event.castShadow
+        fans.geometry.setDrawRange(0,fans.geometry.userData.ranges[event.castShadow ? 1 : 0])
+      }
       if (Math.abs(a+size/2-s)>radius*.35+size/2) continue
       const key = 'decor'+a
+      const range = a>s ? a-s : s>end ? s-end : 0
+      if (range < 106) {
+        const vergeKey = 'verge'+a+this.high
+        keep.add(vergeKey)
+        if (!this.chunks.has(vergeKey)) this.add(vergeKey,verge(this.route,a,end,this.high),'nature')
+        const g = this.chunks.get(vergeKey).geometry
+        g.setDrawRange(0, g.userData.ranges[range < 53 ? 2 : 1])
+      }
       const road = this.chunks.get(a)
       if (!road.types || road.types.some(type=>!this.chunks.has(key+type))) road.types = this.populate(key,a,end)
       for (const type of road.types) {
@@ -283,6 +340,7 @@ export class Mountain {
   dispose() {
     for (const key of this.chunks.keys()) this.remove(key)
     for (const g of Object.values(this.shapes)) g.dispose()
+    this.materials.ground.userData.scree.dispose()
     for (const m of Object.values(this.materials)) { m.map?.dispose(); m.dispose() }
   }
 }

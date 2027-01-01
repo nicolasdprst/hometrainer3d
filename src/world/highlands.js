@@ -1,4 +1,5 @@
 import { country, mountain } from './palettes.js'
+import { nearGate } from '../simulation/segments.js'
 import { TAU, clamp, mix } from '../math.js'
 import { point, up, tint } from './geometry.js'
 import { rail, reflector, chevron } from './road.js'
@@ -86,6 +87,12 @@ export function lakeShore(route, s, level) {
   return null
 }
 
+export function highlandBanks(route, s) {
+  const p = route.at(s)
+  const row = side => BANDS[route.id].map(w => point(p,side*w,slope(route,s,p,side,w,route.id==='alpine')))
+  return { [-1]: row(-1), 1: row(1) }
+}
+
 export function highlandGround(route, s, side, w) {
   const p = route.at(s), alpine = route.id === 'alpine'
   const bands = BANDS[alpine ? 'alpine' : 'forest']
@@ -115,12 +122,13 @@ export function highlandSector({ route, from, to, index, rand, nature, solid, hi
           at(q, s + step, side, z), at(p, s, side, z), tint(base, 0.82 + rand() * 0.26), base)
       }
       if ((alpine && side < 0) || lakeside) rail(solid, p, q, side, !alpine)
-      if (i % 6 === 0 && (side === 1 || !alpine)) reflector(solid, p, side, snow ? 1.34 : 0.91)
-      if (i % 4 === 1 && Math.abs(p.curve) > 0.009 && side === -Math.sign(p.curve)) chevron(solid, p, side)
+      const race = nearGate(route,s,26)
+      if (!race && i % 6 === 0 && (side === 1 || !alpine)) reflector(solid, p, side, snow ? 1.34 : 0.91)
+      if (!race && i % 4 === 1 && Math.abs(p.curve) > 0.009 && side === -Math.sign(p.curve)) chevron(solid, p, side)
       const radius = alpine && side > 0 ? 0.89 + rand() * 3.65 : 0.24 + rand() * 1.03
       const w = 5.18 + radius * 1.67
-      if (!keepClear(route, s)) boulder(nature, rand, at(p, s, side, w), radius, pick(rock, rand), alpine ? 1.1 + rand() : 0.62)
-      const busy = keepClear(route, s)
+      const busy = race || keepClear(route, s)
+      if (!busy) boulder(nature, rand, at(p, s, side, w), radius, pick(rock, rand), alpine ? 1.1 + rand() : 0.62)
       if (snow && !busy) {
         const size = 0.63 + 1.19 * rand()
         mound(nature, rand, at(p, s, side, 5.73, -0.32), size, size * 0.63, size * 1.38, 0xe6f1ff)
@@ -147,7 +155,7 @@ export function highlandSector({ route, from, to, index, rand, nature, solid, hi
       const p = route.at(s)
       if ((!alpine && side < 0 && p.y < 327) || (cabin && Math.abs(s - (from + to) / 2) < 6.1)) continue
       const w = 5.83 + rand() ** 1.64 * (alpine ? 31 : side > 0 ? 42 : 27)
-      if (w < 10 && keepClear(route, s)) continue
+      if (w < 10 && (keepClear(route, s) || nearGate(route,s,26))) continue
       const foot = at(p, s, side, w, -0.36)
       const h = alpine ? (snow ? 3.1 : 7.6) + rand() * 5 : 8.45 + rand() * 8.63
       if (alpine || rand() < 0.31) fir(nature, rand, foot, h, snow)

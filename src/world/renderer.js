@@ -13,6 +13,7 @@ import { lakeLevel, shoreSpan, shoreTexture } from './shore.js'
 import { prepareWindDepth, windDepth } from './wind.js'
 import { finishMaterial } from './finish.js'
 import { Landscape } from './landscape.js'
+import { landmarks, shelterAt } from './landmarks.js'
 import { Runners } from './runners.js'
 import { contactMaterial, contactPlane } from './contact.js'
 import { Atmosphere } from './sky.js'
@@ -89,6 +90,7 @@ export class RideRenderer {
       sea.material.uniforms.uShoreSpan = { value: shoreSpan }
     }
     const Terrain = ride.route.Terrain ?? Landscape
+    this.plan = ride.route.Terrain ? null : landmarks(ride.route)
     this.landscape = new Terrain(this.scene, ride.route, this.quality, Math.min(8, this.gl.capabilities.getMaxAnisotropy()))
     const { uniforms } = this.atmosphere
     this.landscape.windDepth = windDepth(uniforms)
@@ -219,6 +221,7 @@ export class RideRenderer {
     this.landscape.update(rider.distance, dt)
     const alphaPose = dt && !this.ride.finished && !this.ride.paused ? this.ride.remainder / TICK : 1
     const pose = this.interpolate(rider, alphaPose)
+    this.player.mesh.material.userData.cover.value = shelterAt(this.plan,pose.distance)
     this.player.update(pose, dt, time)
     this.runners.update(rider.distance, time)
     const visibleDistance = Math.min(240, 2.2 / this.scene.fog.density)
@@ -243,6 +246,7 @@ export class RideRenderer {
       }
       const { model, shadow } = entry
       model.root.visible = true
+      model.mesh.material.userData.cover.value = shelterAt(this.plan,bot.distance)
       model.mesh.material.opacity = alpha * clamp((visibleDistance - meters) / 30, 0, 1)
       model.mesh.castShadow = meters < 42 && alpha > 0.64
       shadow.visible = meters < 44 && alpha > 0.55
@@ -258,6 +262,8 @@ export class RideRenderer {
       }
     }
     this.frameCamera(dt, pose)
+    this.atmosphere.uniforms.uRoof.value = shelterAt(this.plan,pose.distance - views[this.viewIndex].distance + 4)
+
     this.atmosphere.update(this.camera, route.at(rider.distance + 9, 0, this.skyPoint), time)
     this.gl.render(this.scene, this.camera)
     this.debug?.draw(this.gl.info.render.calls)
@@ -281,7 +287,7 @@ export class RideRenderer {
   end() {
     this.debug?.dispose()
     this.debug = null
-    this.ride = null
+    this.plan = this.ride = null
     this.player?.dispose()
     this.runners?.dispose()
     this.runners = null

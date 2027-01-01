@@ -11,7 +11,7 @@ const { fields, rock, leaves, flowers } = country
 
 // Les premiers et derniers mètres reprennent le profil de la côte, y compris
 // les triangles immergés. Une interpolation cubique adoucit les deux raccords.
-function crossSection(route, branch, edge, s, side) {
+export function crossSection(route, branch, edge, s, side) {
   const p = route.at(s)
   const t = clamp(Math.min(s - branch.from, branch.to - s) / (2 * route.sectorSpan), 0, 1)
   const weight = t * t * (3 - 2 * t)
@@ -180,7 +180,7 @@ export function inlandSector(ctx, branch, edge) {
       }
       const s = from + step * k
       const p = route.at(s), q = route.at(s + step)
-      const clearSign = side > 0 && s > branch.entry - 22 && s < branch.entry - 5
+      const clearSign = Math.abs(s-branch.entry) < 27 || Math.abs(s-branch.exit) < 27
       if (side < 0 && (approach || branch.i === 3 || (branch.i === 1 && plot % 3))) {
         parapet(stone, solid, p, q, side, step, .48)
       } else if (!approach && branch.i === 2 && parcel % 3 !== 1) rail(solid, p, q, side, true)
