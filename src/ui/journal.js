@@ -184,7 +184,7 @@ export class Journal {
       (justFinished && data.velosim?.completed
         ? action('routes','ArrowLeft','Parcours') + action('restart','Play','Relancer') : '') +
       action('history', justFinished ? 'History' : 'ArrowLeft', 'Historique') +
-      (data?.time?.length ? action('export', 'Download', 'Exporter TCX') : '') +
+      (data?.time?.length ? action('export', 'Download', s.activity_type === 'elliptical' ? 'Exporter TCX' : 'Exporter FIT (Virtual Ride)') : '') +
       '<span id="delete-slot"></span>' + action('home', 'Home', 'Accueil', 'primary'))
     this.content.innerHTML = `
       <div class="journal-title">
@@ -281,6 +281,16 @@ export class Journal {
     if (journal === 'home') this.close()
     if (journal === 'history' || journal === 'refresh') this.history(true)
     if (journal === 'delete') this.confirmDelete()
-    if (journal === 'export') exportTcx(this.item.summary, this.data)
+    if (journal === 'export') {
+      const { summary } = this.item
+      const data = this.data
+      if (summary.activity_type === 'elliptical') return exportTcx(summary, data)
+      try {
+        const { exportFit } = await import('../sessions/fit.js')
+        await exportFit(summary, data)
+      } catch (error) {
+        toast('Export FIT impossible. ' + error.message)
+      }
+    }
   }
 }

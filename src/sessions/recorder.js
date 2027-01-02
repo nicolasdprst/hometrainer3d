@@ -98,6 +98,7 @@ export class Recorder {
       feedback_rating: null, feedback_at: null,
     }
     this.data.velosim = { circuit: ride.route.id, completed: ride.finished, gain: stats.gain, demo: this.demo, estimated: stats.usedEstimation }
+    if (ride.route.id === 'riviera') this.data.velosim.mask = ride.route.mask ?? 0
     return { summary, data: this.data, eligible: this.active + 1e-8 >= 10 }
   }
 }
