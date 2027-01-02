@@ -2,6 +2,33 @@ import { randomSeed, TAU } from '../math.js'
 import { lerp, up, yaw } from './geometry.js'
 import { keepClear } from './crowd.js'
 
+// À l'intérieur d'un lacet, les bandes lointaines se croiseraient au-delà
+// du centre du virage. Mesurer aussi les deux branches de la courbe pour
+// resserrer progressivement la crête avant d'aborder le virage.
+export function hillside(route, s, p, side, row) {
+  let curvature = side * p.curve
+  const q = {}
+  for (const offset of [-150, -65, 65, 150]) {
+    route.at(s + offset, 0, q)
+    const x = q.x - p.x, z = q.z - p.z
+    curvature = Math.max(curvature, 2 * side * (p.dx * z - p.dz * x) / (x*x + z*z))
+  }
+  if (curvature <= .003) return row
+  const radius = Math.max(36, .94 / curvature)
+  const start = .6 * radius, margin = radius - start
+  for (let i = 4; i < row.length; i++) {
+    const v = row[i]
+    const width = side * (p.dx * (v[2] - p.z) - p.dz * (v[0] - p.x))
+    if (width <= start) continue
+    const delta = width - start
+    const scale = (start + delta * margin / (margin + delta)) / width
+    v[0] = p.x + (v[0] - p.x) * scale
+    v[1] = p.y + (v[1] - p.y) * scale
+    v[2] = p.z + (v[2] - p.z) * scale
+  }
+  return row
+}
+
 // Les rangs suivent les triangles effectivement dessinés par coastSector,
 // y compris la diagonale de chaque bande du talus.
 export function surface(rows, row, band, t) {

@@ -1,6 +1,7 @@
 import { ClampToEdgeWrapping, DoubleSide, MeshLambertMaterial } from 'three'
 import { raceGates } from '../simulation/segments.js'
 import { paintedTexture } from './sky.js'
+import { atlasHeight, paintSigns } from './sectorSigns.js'
 
 // Sérigraphies communes aux deux profils et aux deux moteurs de terrain.
 // Une bande de 1024 × 128 par traverse, quatre motifs par paire en bas.
@@ -106,7 +107,7 @@ function sponsor(ctx, i) {
 
 export function raceMaterial(route, anisotropy) {
   const gates = raceGates(route)
-  const map = paintedTexture(1024, 128*(gates.length+2)+16, ctx => {
+  const map = paintedTexture(1024, atlasHeight(route), ctx => {
     ctx.fillStyle = '#fff'
     ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height)
     for (const gate of gates) {
@@ -119,6 +120,7 @@ export function raceMaterial(route, anisotropy) {
       sponsor(ctx,i)
       ctx.restore()
     }
+    paintSigns(ctx,route)
   })
   map.wrapS = map.wrapT = ClampToEdgeWrapping
   map.anisotropy = anisotropy

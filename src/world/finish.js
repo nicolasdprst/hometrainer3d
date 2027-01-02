@@ -78,6 +78,17 @@ const scenery = `
   }
   outgoingLight *= 1.-.17*uRain;
 `
+// Les encres rétroréfléchissantes des portiques et panneaux renvoient
+// surtout la lumière dans l'axe du cycliste. Les montants unis ont UV=0.
+const reflectiveInk = `
+  if (uNight > .001) {
+    float reach = 1. - smoothstep(13., 68., vViewPosition.z);
+    float facing = saturate(dot(normal, geometryViewDir));
+    float ink = step(.001, vMapUv.y);
+    float returned = .055 + ink * (.08 + .32 * facing * facing);
+    outgoingLight += diffuseColor.rgb * vec3(1.,.96,.89) * returned * reach * uNight;
+  }
+`
 // Une seule direction dans la boucle Three.js. À la sortie de celle-ci
 // directLight.color contient déjà la visibilité PCF du soleil. Conserver
 // le spéculaire de Three et n'envelopper que sa composante diffuse.
@@ -152,7 +163,7 @@ export function finishMaterial(material, kind, uniforms, range = 0) {
     }
   `
   if (kind === 'cyclist') material.userData.cover = { value: 0 }
-  const effects = pavement ? road : kind === 'cyclist' ? bike : scenery + windows
+  const effects = pavement ? road : kind === 'cyclist' ? bike : scenery + windows + (kind === 'race' ? reflectiveInk : '')
   material.customProgramCacheKey = () => 'velosim-' + kind + (range ? '-range' : '')
   const detail = surface[kind]
   // Après les effets existants, pour ne pas fausser la détection des fenêtres.

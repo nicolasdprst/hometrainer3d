@@ -46,6 +46,18 @@ export function raceSegments(route) {
   return list
 }
 
+// Le premier tronçon d'une ascension au départ se lit en sortie de sas.
+export const signStation = section => section.entry ? section.entry - 34 : 34
+
+// Réserver le champ de vision côté droit, y compris devant la pancarte.
+export function nearSign(route, s) {
+  for (const section of raceSegments(route)) {
+    const gap = signStation(section) - s
+    if (gap >= -3 && gap <= 12) return true
+  }
+  return false
+}
+
 // Pour les boucles, la distance de la spline inclut le dénivelé. Sur le
 // Ventoux, l'abscisse mesurée est celle du profil fourni avec le tracé.
 function horizontal(route, length, rise) {
@@ -77,16 +89,22 @@ export function segmentProfile(route, segment) {
     const distance = sample(run, to) - sample(run, from)
     return distance > .001 ? 100 * (sample(y, to) - sample(y, from)) / distance : 0
   }
-  const profile = { length, low, high, height: m => sample(y, m), grade, mean: grade(0, length) }
+  let max100 = grade(0, 100)
+  for (let m = 5; m < length - 100; m += 5) max100 = Math.max(max100, grade(m, m + 100))
+  max100 = Math.max(max100, grade(length - 100, length))
+  const profile = { length, low, high, height: m => sample(y, m), grade, mean: grade(0, length), max100 }
   profiles.set(segment, profile)
   return profile
 }
 
 export function segmentAt(route, distance, approach = 0) {
   const s = route.isLoop ? mod(distance, route.length) : distance
-  for (const segment of raceSegments(route)) {
-    if (s >= segment.entry - approach && s < segment.exit) return segment
+  const sections = raceSegments(route)
+  // La réduction modulo peut décaler un point de quelques ulp au tour suivant.
+  for (const segment of sections) {
+    if (s >= segment.entry - approach - 1e-7 && s < segment.exit - 1e-7) return segment
   }
+  if (route.isLoop && approach && s >= route.length - approach && sections[0]?.entry === 0) return sections[0]
   return null
 }
 

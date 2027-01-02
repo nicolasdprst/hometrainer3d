@@ -70,6 +70,32 @@ test('vent, ombres et résolution restent cohérents pendant les changements de 
   }
 })
 
+test('Corniche · le premier arbre visible en qualité moyenne utilise le programme du départ', async ({ page }) => {
+  await page.goto('/')
+  const result = await page.evaluate(async () => {
+    const { RideRenderer } = await import('./src/world/renderer.js')
+    const { circuits } = await import('./src/simulation/circuits.js')
+    const { DemoSource, Ride, updatePose } = await import('./src/simulation/ride.js')
+    document.querySelector('#menu').hidden = true
+    document.querySelector('#ride').hidden = false
+    const engine = new RideRenderer(document.querySelector('#world'), 'medium')
+    const ride = new Ride(circuits[0], { body: 75, bike: 9, count: 0 }, new DemoSource(220))
+    engine.start(ride)
+    await engine.landscape.assets.ready()
+    const shaders = () => engine.gl.info.programs
+      .filter(p => p.cacheKey.endsWith('velosim-foliage-range')).map(p => p.id)
+    const start = shaders()
+    ride.rider.distance = 16
+    updatePose(ride.route, ride.rider, 0, 0)
+    engine.draw(0)
+    const after = shaders()
+    engine.dispose()
+    return { start, after }
+  })
+  expect(result.start.length).toBeGreaterThan(0)
+  expect(result.after).toEqual(result.start)
+})
+
 test('la première ombre des arbres instanciés réutilise le programme préparé', async ({ page }) => {
   const errors = []
   page.on('pageerror', e => errors.push(e.message))

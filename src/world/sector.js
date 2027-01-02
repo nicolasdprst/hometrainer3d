@@ -53,8 +53,8 @@ export function buildSector(route, index, span, high, placements = []) {
   const crowd = new Batch()
   const race = raceFurniture(route, from, to)
   const terrain = route.id === 'riviera' ? coastGround : highlandGround
-  const wave = crowdSector({ ...ctx, crowd, gates: race?.gates, onlyGates: work || branch,
-    ground: (s, side, w) => terrain(route, s, side, w) })
+  const ground = (s, side, w) => terrain(route, s, side, w)
+  const wave = crowdSector({ ...ctx, crowd, gates: race?.gates, onlyGates: work || branch, ground })
   // Silhouette de fond et de secours si le GLB de ferme est indisponible.
   const batches = { [surface]: asphalt, nature, solid, stone, crowd }
   if (race) batches.race = race
@@ -64,10 +64,8 @@ export function buildSector(route, index, span, high, placements = []) {
     batches.farmhouse = new Batch()
     house(batches.farmhouse, randomSeed(index * 31), p, 12.25, building.position[1] - p.y)
   }
-  if (route.branches) {
-    const sign = approachSign(route, from, to, solid)
-    if (sign) batches.sign = sign
-  }
+  const sign = approachSign(route, from, to, solid, ground)
+  if (sign) batches.sign = sign
   const meshes = {}
   for (const [kind, batch] of Object.entries(batches)) {
     if (!batch.vertices.length) continue

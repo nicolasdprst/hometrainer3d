@@ -1,5 +1,5 @@
 import { RepeatWrapping } from 'three'
-import { nearGate } from '../simulation/segments.js'
+import { nearGate, nearSign } from '../simulation/segments.js'
 import { clamp, randomSeed, TAU } from '../math.js'
 import { point, tint, up, yaw } from './geometry.js'
 import { NatureBatch, windMargin } from './nature.js'
@@ -52,6 +52,34 @@ export function screeTexture() {
 const chalk = [0xe8dbc4,0xc0b7af,0xe1ceb4,0xa9a5aa,0xf2e5ce,0xbdafa5]
 const wild = [0x899758,0x6d8d49,0xcab05f,0x9ca049,0xbba455]
 
+// Petits groupes de buis et de genévriers entre le fossé et les grands
+// pins. Ils partagent le lot de rive et son LOD, sans nouveau matériau.
+function scrub(b,route,from,to,side,high) {
+  const forest = route.landmarks[1].distanceM
+  const clearing = route.landmarks[2].distanceM
+  if (to < forest || from > clearing) return
+  const rand = randomSeed(71231 + from*157 + side*791)
+  const leaves = randomSeed(42071 + from*157 + side*791)
+  b.tier = 1
+  for (let s=from; s<to; s+=8+rand()*11) {
+    if (s < forest || s > clearing || nearGate(route,s,30) || rand()<.26) continue
+    const gap = 5.85+rand()*4.1
+    const size = .77+rand()*.91
+    for (let i=0;i<4;i++) {
+      const m = s + i*1.03 + rand()*.44
+      const [x,,z] = point(route.at(m),side*(gap+rand()*1.64))
+      const {distance,y} = route.ground.at(x,z)
+      const scale = size*(i===0 ? 1 : .38+rand()*.47)
+      if (distance<5.4 || m>=to || (!high && i>1) || (side>0 && nearSign(route,m))) continue
+      const foot = [x,y-.16*scale,z]
+      b.tier = i<2 ? 1 : 2
+      shrub(b,leaves,foot,scale,false,false)
+      grasses(b,leaves,[x,y,z],.41+leaves()*.39,pick(wild,leaves),5)
+    }
+  }
+  b.tier = 0
+}
+
 // Un lot par tronçon de 120 m, limité à la proximité de la route. Les
 // touffes et les éclats fins disparaissent avant les gros blocs de rive.
 export function verge(route, from, to, high) {
@@ -64,6 +92,7 @@ export function verge(route, from, to, high) {
     return v
   }
   for (const side of [-1,1]) {
+    scrub(b,route,from,to,side,high)
     const stride = high ? 1.18 : 1.86
     for (let s=from; s<to; s+=stride) {
       if (nearGate(route,s,26) || s>route.length-49) continue

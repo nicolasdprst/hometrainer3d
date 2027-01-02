@@ -2,17 +2,18 @@ import { raceGates } from '../simulation/segments.js'
 import { Batch, point, tint, up } from './geometry.js'
 import { fabrics } from './raceArt.js'
 import { HALF_WIDTH } from './road.js'
+import { approachSign, atlasHeight } from './sectorSigns.js'
 
 const navy = 0x182f36, white = 0xfff5dc, metal = 0xabb7af
 
 // Un seul lot, y compris les pieds, le textile et les faces imprimées.
 // Le coin inférieur gauche de l'atlas est réservé aux pièces unies.
 class RaceBatch extends Batch {
-  constructor(count) {
+  constructor(route) {
     super({ uv: true })
     this.gates = []
-    this.rows = count
-    this.height = (count + 2)*128 + 16
+    this.rows = raceGates(route).length
+    this.height = atlasHeight(route)
   }
 
   print(a,b,c,d, row, logo, low=0, high=1) {
@@ -31,8 +32,8 @@ class RaceBatch extends Batch {
     this.print(a,b,c,d,this.rows+Math.floor(id/2),id)
   }
 
-  fabric(a,b,c,d,color,top=color) {
-    this.quad(a,b,c,d,color,top,0,0)
+  quad(a,b,c,d,color,top=color) {
+    super.quad(a,b,c,d,color,top,0,0)
   }
 }
 
@@ -77,7 +78,7 @@ function arch(b, route, gate, row, width) {
         const a = last[j], b0 = ring[j], c = ring[k], d = last[k]
         if (j < front && i === path.length/2) b.print(a,b0,c,d,row,undefined,j/front,k/front)
         else if (j < front && strip[6]) b.print(a,b0,c,d,b.rows,theme === 'gravel' ? 0 : 1,j/front,k/front)
-        else b.fabric(a,b0,c,d,strip[5])
+        else b.quad(a,b0,c,d,strip[5])
       }
     }
     last = ring
@@ -115,7 +116,7 @@ function barriers(b, route, start, end, width, offset) {
         if (side > 0) b.logo(foot,last.foot,last.crown,crown,logo)
         else b.logo(last.foot,foot,crown,last.crown,logo)
         b.tube(crown,last.crown,.036,metal,4)
-        b.fabric(up(last.foot,-.066),up(foot,-.066),foot,last.foot,navy)
+        b.quad(up(last.foot,-.066),up(foot,-.066),foot,last.foot,navy)
       }
       last = {foot,crown}
     }
@@ -144,7 +145,7 @@ function stripe(b,route,gate,width) {
     for (let i=0;i<n;i++) {
       const left = width*(2*i/n-1), right = width*(2*(i+1)/n-1)
       const color = finish ? ((i+j)%2 ? white : navy) : cloth
-      b.fabric(point(a,left,.027),point(a,right,.027),point(z,right,.027),point(z,left,.027),tint(color,.91))
+      b.quad(point(a,left,.027),point(a,right,.027),point(z,right,.027),point(z,left,.027),tint(color,.91))
     }
   }
 }
@@ -157,7 +158,7 @@ export function raceFurniture(route, from, to) {
     const gate = gates[i], { s, type } = gate
     // Aux frontières, le tronçon aval possède l'ensemble du portique.
     if (s < from-1e-5 || (s >= to-1e-5 && !(s === route.length && to >= route.length))) continue
-    batch ??= new RaceBatch(gates.length)
+    batch ??= new RaceBatch(route)
     batch.gates.push(gate)
     arch(batch,route,gate,i,width)
     stripe(batch,route,gate,width)
@@ -170,6 +171,13 @@ export function raceFurniture(route, from, to) {
       if (post) sail(batch,route.at(s+post-1),side,width,0)
       else sail(batch,route.at(s-17),side,width,0)
     }
+  }
+  if (batch && !route.isLoop) {
+    const ground = (s, side, w) => {
+      const p = route.at(s,side*w)
+      return route.ground ? route.ground.at(p.x,p.z).y - p.y : 0
+    }
+    approachSign(route,from,to,batch,ground,batch)
   }
   return batch
 }

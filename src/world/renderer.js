@@ -97,6 +97,15 @@ export class RideRenderer {
     if (this.landscape.assets) {
       if (this.gl.extensions.has('KHR_parallel_shader_compile')) {
         this.landscape.assets.precompile = object => this.gl.compileAsync(object, this.camera, this.scene)
+      } else {
+        // Sans compilation parallèle, lier les arbres déjà préchargés
+        // pendant le départ, avant que le premier lot entre dans le fondu.
+        // Ne pas bloquer le pédalage pour les GLB chargés en cours de route.
+        this.landscape.assets.precompile = object => {
+          if (object.isInstancedMesh && object.geometry.attributes.surface && (ride.rider.distance < 2 || ride.paused)) {
+            this.gl.compile(object, this.camera, this.scene)
+          }
+        }
       }
       this.landscape.assets.warmDepth = mesh => prepareWindDepth(this.gl, this.scene, this.atmosphere.sun.shadow, mesh)
       this.landscape.assets.windDepth = this.landscape.windDepth
@@ -108,7 +117,7 @@ export class RideRenderer {
       if (ride.route.id === 'riviera' && (kind === 'nature' || kind === 'crowd')) {
         mat.defines = { ...mat.defines, SECTOR_TIERS: 1 }
       }
-      if (kind !== 'sign') finishMaterial(mat, kind, uniforms)
+      finishMaterial(mat, kind, uniforms)
     }
     this.runners = new Runners(this.scene, ride.route)
     finishMaterial(this.runners.material, 'runner', uniforms)

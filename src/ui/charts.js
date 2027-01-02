@@ -23,6 +23,7 @@ export function profile(route, live = false) {
 }
 
 const SIZE = 158
+const segmentColors = { climb: '#ff8065', gravel: '#54dbbc', cobbles: '#ffda5c' }
 function mapBounds(route) {
   let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
   for (const p of route.path) {
@@ -42,6 +43,7 @@ export function createMap(route, element, bots) {
   const path = 'M' + points + (route.isLoop ? 'Z' : '')
   element.innerHTML = `<svg viewBox="0 0 158 158" class="mini-map" role="img" aria-label="Position sur le circuit">
     <path d="${path}" fill="${route.isLoop ? 'var(--pine)' : 'none'}" stroke="var(--sage)" stroke-width="4" stroke-linejoin="round"/>
+    <path d="${path}" fill="none" pathLength="1" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" class="map-section"/>
     <path d="${path}" fill="none" stroke="var(--apricot)" pathLength="1" stroke-width="4.2" stroke-linecap="round" class="track-done"/>
     <g class="map-riders">${bots.map(bot =>
       `<circle r="3.85" fill="#${bot.jersey.toString(16).padStart(6, '0')}" stroke="#0a1525" stroke-width="1.5"/>`).join('')}</g>
@@ -51,9 +53,19 @@ export function createMap(route, element, bots) {
   const dots = element.querySelectorAll('.map-riders circle')
   const marker = element.querySelector('.map-marker')
   const done = element.querySelector('.track-done')
+  const highlight = element.querySelector('.map-section')
   const line = element.parentElement.querySelector('.profile-marker')
   const dot = element.parentElement.querySelector('.profile-dot')
-  return rider => {
+  let highlighted
+  return (rider, section) => {
+    if (section !== highlighted) {
+      highlighted = section
+      highlight.setAttribute('stroke', section ? segmentColors[section.kind] : 'none')
+      if (section) {
+        highlight.setAttribute('stroke-dasharray', (section.exit - section.entry) / route.length + ' 1')
+        highlight.setAttribute('stroke-dashoffset', -section.entry / route.length)
+      }
+    }
     const ratio = (route.isLoop ? mod(rider.distance, route.length) : rider.distance) / route.length
     const [x, y] = project(rider.road)
     dots.forEach((el, i) => {

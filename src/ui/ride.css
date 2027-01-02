@@ -261,7 +261,7 @@
   .wheel-guide { top: calc(var(--top) + 3.25em); }
 }
 @media (max-width: 620px), (max-width: 720px) and (orientation: portrait) {
-  #hud:has(.wheel-guide:not([hidden])) .trip {
+  #hud:has(.wheel-guide:not([hidden]), .segment-panel:not([hidden])) .trip {
     top: var(--top); left: 50%; right: auto; transform: translateX(-50%);
     flex-direction: row; gap: 0; font-size: min(1em, 3.35vw);
   }
@@ -291,13 +291,13 @@
 .segment-quarters span { width: 25%; text-align: center; }
 .segment-info { margin-top: .76em; padding-top: .67em; border-top: 1px solid #ffffff29; color: var(--sage); font-size: .78em; }
 .segment-info b { font-size: 1.09em; color: var(--ivory); }
-.right-stack:has(.segment-panel:not([hidden]), .workout-panel:not([hidden])) .mini-map { width: 7em; height: 7em; }
+.right-stack:has(.segment-panel:not([hidden])) .mini-map { width: 7em; height: 7em; }
 .right-stack:has(.segment-panel:not([hidden])):has(.workout-panel:not([hidden])) .mini-map { width: 5.3em; height: 5.3em; }
 @media (max-width: 950px), (max-height: 615px) {
   .segment-panel { padding: .64em .56em; }
   .segment-plot svg { height: 3.4em; }
-  .segment-head, .segment-info { font-size: .74em; }
-  .segment-quarters { font-size: .72em; }
+  .segment-head, .segment-info { font-size: max(9.5px, .75em); }
+  .segment-quarters { font-size: max(9.5px, .72em); }
   .segment-name { font-size: 1em; }
 }
 @media (max-height: 615px) {
@@ -316,11 +316,8 @@
   .right-stack:has(.segment-panel:not([hidden])) .workout-chart { height: 2em; }
 }
 @media (max-width: 620px), (max-width: 720px) and (orientation: portrait) {
-  #hud:has(.segment-panel:not([hidden])) .trip {
-    top: var(--top); left: 50%; right: auto; transform: translateX(-50%);
-    flex-direction: row; gap: 0; font-size: min(1em, 3.35vw);
-  }
   #hud:has(.segment-panel:not([hidden])):has(.wheel-guide[hidden]) :is(.ride-stack, .right-stack) { top: calc(var(--top) + 3.9em); }
-  .segment-info, .segment-head { font-size: .7em; }
+  #hud:has(.segment-panel:not([hidden])) .right-stack { width: min(46vw, 13.6em); }
   .segment-kind { letter-spacing: .02em; }
+  .segment-info b { font-size: 1em; }
 }

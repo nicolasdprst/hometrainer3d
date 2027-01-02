@@ -1,6 +1,7 @@
 import { Color, DoubleSide, Float32BufferAttribute, InstancedMesh, Mesh, MeshLambertMaterial, Object3D, SRGBColorSpace, TextureLoader } from 'three'
 import { clamp, mix, randomSeed } from '../math.js'
 import { measuredRoute } from '../simulation/catalog.js'
+import { nearSign } from '../simulation/segments.js'
 import { NatureBatch, windMargin } from './nature.js'
 import { Batch, point, yaw } from './geometry.js'
 import { house, lampPost } from './architecture.js'
@@ -115,7 +116,8 @@ function templates() {
   return {
     distantPine: shape(b => {
       b.tube([0,-3,0],[0,6,0],.28,0x714e39,4,.18)
-      clump(b,rand,[0,7,0],3.7,2.4,3.8,0x54723c,5)
+      b.mark(0,3)
+      clump(b,rand,[0,6.98,0],4.05,1.98,4.11,0x4d7947,5)
     }),
     pine: shape((...args) => stonePine(...args,9,false)),
     cypress: shape((...args) => cypress(...args,7)),
@@ -182,10 +184,15 @@ export class Mountain {
     const mesh = matrices ? new InstancedMesh(geometry,mat,matrices.length) : new Mesh(geometry,mat)
     if (matrices) {
       const color = new Color()
+      const pine = geometry === this.shapes.pine
       matrices.forEach((m,i) => {
         mesh.setMatrixAt(i,m)
         const hue = Math.sin(.47*m.elements[12] + .23*m.elements[14])
-        mesh.setColorAt(i, color.setRGB(1 + .15*hue, 1 + .08*hue, 1 - .09*hue))
+        if (pine) {
+          const light = 1 + .14*Math.sin(m.elements[12]*1.18-m.elements[14]*3.1)
+          color.setRGB(1.19+.44*hue,1+.11*hue,.91-.21*hue).multiplyScalar(light)
+        } else color.setRGB(1+.15*hue,1+.08*hue,1-.09*hue)
+        mesh.setColorAt(i,color)
       })
       mesh.customDepthMaterial = this.windDepth
       mesh.computeBoundingSphere()
@@ -256,8 +263,10 @@ export class Mountain {
             obj.scale.set(scale*(1+rand()),scale*(.48+rand()*.51),scale)
           } else if (type === 'pine') {
             const h = .60+rand()*.92
-            obj.scale.set(.36+.67*h,h,.36+.67*h)
+            const spread = .38+.62*h, shape = Math.sin(x+z*.37)*.15
+            obj.scale.set(spread*(1+shape),h,spread*(1-shape))
           } else obj.scale.setScalar(.78+rand()*.45)
+          if (side > 0 && !i && nearSign(route,s)) continue
           obj.updateMatrix()
           ;(sets[type] ??= []).push(obj.matrix.clone())
         }
@@ -290,22 +299,29 @@ export class Mountain {
         const race = raceFurniture(this.route,a,end)
         if (race) {
           this.add('race'+a,race.geometry(),'race')
-          const crowd = new Batch()
-          const wave = crowdSector({route:this.route,high:this.high,crowd,gates:race.gates,onlyGates:true})
-          const g = crowd.geometry()
-          g.setAttribute('wave', new Float32BufferAttribute(wave,4))
-          this.add('fans'+a,g,'crowd')
+          this.chunks.get('race'+a).userData.gates = race.gates
         }
       }
       const event = this.chunks.get('race'+a)
       if (event) {
         keep.add('race'+a)
         event.castShadow = Math.abs(a+size/2-s) < 154
-        const fans = this.chunks.get('fans'+a)
-        keep.add('fans'+a)
-        fans.visible = Math.abs(a+size/2-s) < 240
-        fans.castShadow = event.castShadow
-        fans.geometry.setDrawRange(0,fans.geometry.userData.ranges[event.castShadow ? 1 : 0])
+        // Ne charger le public qu'à proximité. Un changement de qualité
+        // renouvelle ce lot sans reconstruire la chaussée ni le portique.
+        if (Math.abs(a+size/2-s) < 240) {
+          const key = 'fans'+a+this.high
+          keep.add(key)
+          if (!this.chunks.has(key)) {
+            const crowd = new Batch()
+            const wave = crowdSector({route:this.route,high:this.high,crowd,gates:event.userData.gates,onlyGates:true})
+            const g = crowd.geometry()
+            g.setAttribute('wave', new Float32BufferAttribute(wave,4))
+            this.add(key,g,'crowd')
+          }
+          const fans = this.chunks.get(key)
+          fans.castShadow = event.castShadow
+          fans.geometry.setDrawRange(0,fans.geometry.userData.ranges[event.castShadow ? 1 : 0])
+        }
       }
       if (Math.abs(a+size/2-s)>radius*.35+size/2) continue
       const key = 'decor'+a

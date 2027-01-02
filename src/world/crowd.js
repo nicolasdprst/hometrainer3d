@@ -1,7 +1,7 @@
 // Spectateurs au bord des trois circuits. Géométrie déterministe, sans DOM :
 // elle est générée par le worker comme le reste du secteur.
 import { TAU, mix, clamp, mod, randomSeed } from '../math.js'
-import { nearGate } from '../simulation/segments.js'
+import { nearGate, nearSign } from '../simulation/segments.js'
 import { point, yaw } from './geometry.js'
 import { pick } from './vegetation.js'
 
@@ -259,6 +259,7 @@ function spectators({ route, from, to, index, high, crowd, solid, nature, ground
     const phase = randomSeed(0x46414e + index * 8951)
     for (let i = 0; i < (high ? 2 : 1); i++) {
       const s = 15 + 1.4 * i, p = route.at(from + s)
+      if (nearSign(route,from+s)) continue
       const farmer = (index + i) % 2 === 0
       placements.push({
         id: farmer ? 'modular_men/Farmer' : 'modular_women/Casual',
@@ -277,7 +278,7 @@ function spectators({ route, from, to, index, high, crowd, solid, nature, ground
       }
     }
     for (let s = from; s < to; s += 0.82) {
-      if (nearGate(route,s,2.4)) continue
+      if (nearGate(route,s,2.4) || (side > 0 && nearSign(route,s))) continue
       if (fans && side === 1 && s > from + 14 && s < from + (high ? 17.4 : 16.2)) continue
       const density = crowdDensity(route, s)
       for (let row = 0; row < (high ? 2 : 1); row++) {
@@ -293,6 +294,7 @@ function spectators({ route, from, to, index, high, crowd, solid, nature, ground
   for (let s = Math.ceil(from / 7.5) * 7.5; s < to; s += 7.5) {
     if (!inParking(route, s) || !inParking(route, s + 3) || rand() < 0.2) continue
     const side = ground(s, -1, 8) < ground(s, 1, 8) ? -1 : 1
+    if (side > 0 && nearSign(route,s)) continue
     const y = Math.max(level, ground(s, side, 7.6))
     if (y > 1.4) continue
     pad(nature, route.at(s - 3.75), route.at(s + 3.75), side, 4.45, 8.2, y, y)
@@ -305,6 +307,7 @@ function spectators({ route, from, to, index, high, crowd, solid, nature, ground
     const size = 1 + Math.floor(rand() * 3)
     for (let i = 0; i < size; i++) {
       const at = s + i * 0.8, lateral = 4.7 + rand() * 0.2
+      if (side > 0 && nearSign(route,at)) continue
       if (ground(at, side, 5.6) < level) pad(nature, route.at(at - 0.4), route.at(at + 0.4), side, 4.45, 5.4, level, level)
       spectator(crowd, motion, rand, route.at(at), side, lateral, stand(at, side, lateral))
     }
@@ -330,9 +333,9 @@ function supporters({ route, high, crowd, ground }, motion, gate) {
     for (let i=0; i<n; i++) {
       const d = start && i >= n/2 ? 4+i-n/2 : -3.2-i*(finish ? 1.92 : 1.13)
       const at = s+d+rand()*.36
+      if (side > 0 && nearSign(route,at)) continue
       if (start && side < 0 && Math.abs(at-15)<.65) continue
       if (start && side > 0 && Math.abs(at-26)<.65) continue
-      if (branch && side>0 && type === 'entry' && Math.abs(d+9)<1.9) continue
       if (finish && Math.abs(d+17)<1.1) continue
       spectator(crowd,motion,rand,route.at(at),side,lateral+rand()*.12,level(at,side))
     }

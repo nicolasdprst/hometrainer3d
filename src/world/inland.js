@@ -1,8 +1,9 @@
 import { country } from './palettes.js'
 import { clamp, mix } from '../math.js'
+import { nearSign } from '../simulation/segments.js'
 import { house, romanArch, watchtower } from './architecture.js'
 import { color, lerp, point, tint, up, yaw } from './geometry.js'
-import { surface } from './riviera.js'
+import { hillside, surface } from './riviera.js'
 import { chevron, parapet, rail, reflector } from './road.js'
 import { boulder, clump, cypress, grasses, pick, shrub, stonePine } from './vegetation.js'
 
@@ -26,6 +27,7 @@ export function crossSection(route, branch, edge, s, side) {
       Math.min(1, (w - 5) / 18) * rough * (gorge ? 3.6 : 1.45)
     return point(p, w * side, y)
   })
+  hillside(route,s,p,side,row)
   if (weight === 1) return row
   const { left, right } = edge(route, s)
   const shore = side > 0 ? right : [left[0], left[1], lerp(left[1], left[2], .5),
@@ -180,7 +182,7 @@ export function inlandSector(ctx, branch, edge) {
       }
       const s = from + step * k
       const p = route.at(s), q = route.at(s + step)
-      const clearSign = Math.abs(s-branch.entry) < 27 || Math.abs(s-branch.exit) < 27
+      const clearSign = Math.abs(s-branch.entry) < 27 || Math.abs(s-branch.exit) < 27 || (side > 0 && nearSign(route,s))
       if (side < 0 && (approach || branch.i === 3 || (branch.i === 1 && plot % 3))) {
         parapet(stone, solid, p, q, side, step, .48)
       } else if (!approach && branch.i === 2 && parcel % 3 !== 1) rail(solid, p, q, side, true)

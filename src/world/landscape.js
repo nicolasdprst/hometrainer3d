@@ -1,6 +1,5 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, Sphere } from 'three'
 import { mod } from '../math.js'
-import { sectorSigns } from './sectorSigns.js'
 import { raceMaterial } from './raceArt.js'
 import { roadMaterials } from './road.js'
 import { Environment } from './environment.js'
@@ -40,7 +39,6 @@ export class Landscape {
     this.span = route.length / this.count
     this.materials = roadMaterials(anisotropy, route.branches)
     this.materials.race = raceMaterial(route, anisotropy)
-    if (route.branches) this.materials.sign = sectorSigns(route.branches)
     if (route.id === 'riviera' && import.meta.env?.MODE !== 'portable') {
       this.assets = new Environment()
     }
@@ -78,7 +76,8 @@ export class Landscape {
       ? unpack(this.prepared.parts)
       : buildSector(this.route, index, this.span, this.high, placements)
     for (const [kind, geometry] of Object.entries(meshes)) {
-      const mesh = new Mesh(geometry, this.materials[kind === 'farmhouse' ? 'solid' : kind])
+      const key = kind === 'farmhouse' ? 'solid' : kind === 'sign' ? 'race' : kind
+      const mesh = new Mesh(geometry, this.materials[key])
       mesh.name = kind
       if (kind === 'nature') {
         mesh.customDepthMaterial = this.windDepth

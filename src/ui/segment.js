@@ -1,12 +1,13 @@
 import { clamp, mod } from '../math.js'
-import { segmentAt, segmentProfile } from '../simulation/segments.js'
-import { number, setText, slope } from './format.js'
+import { segmentProfile } from '../simulation/segments.js'
+import { setText, slope } from './format.js'
 
 const labels = { climb: 'Montée', gravel: 'Terre blanche', cobbles: 'Pavés' }
 const width = 300, height = 88
 const shade = grade => grade < -.5 ? '#77c9e6' : grade < 2 ? '#83d7ae'
   : grade < 5 ? '#f2d077' : grade < 8 ? '#ffa268' : grade < 10 ? '#ff7968' : '#f281af'
-const metres = m => Math.ceil(m).toLocaleString('fr-FR') + ' m'
+const digits = new Intl.NumberFormat('fr-FR')
+const metres = m => digits.format(Math.ceil(m)) + ' m'
 const yAt = (p, m) => height - 7 - (height - 15) * (p.height(m) - p.low) / Math.max(1, p.high - p.low)
 
 export const segmentPanel = `
@@ -16,7 +17,7 @@ export const segmentPanel = `
     <div class="segment-plot"></div>
     <div class="segment-info">
       <span>Moy. <b class="segment-average"></b></span>
-      <span><span class="segment-ahead"></span> <b class="segment-grade"></b></span>
+      <span title="Pente moyenne des 100 prochains mètres du secteur ou jusqu’à sa fin"><span class="segment-ahead"></span> <b class="segment-grade"></b></span>
     </div>
   </section>`
 
@@ -53,12 +54,13 @@ export function createSegmentPanel(panel, route) {
   const part = name => panel.querySelector('.segment-' + name)
   const kind = part('kind'), distance = part('distance'), title = part('name')
   const plot = part('plot'), average = part('average'), ahead = part('ahead'), grade = part('grade')
-  let current, profile, done, cursor, dot
-  return rider => {
-    const s = route.isLoop ? mod(rider.distance, route.length) : rider.distance
-    const section = segmentAt(route, s, 90)
+  let current, profile, done, cursor, dot, last
+  return (rider, section) => {
+    let s = route.isLoop ? mod(rider.distance, route.length) : rider.distance
+    if (section && s > section.exit) s -= route.length
     if (section !== current) {
       current = section
+      last = null
       panel.hidden = !section
       if (section) {
         profile = segmentProfile(route, section)
@@ -72,7 +74,9 @@ export function createSegmentPanel(panel, route) {
       }
     }
     if (!section) return false
-    const approaching = s < section.entry
+    const approaching = s < section.entry - 1e-7
+    if (s === last) return !approaching
+    last = s
     const m = clamp(s - section.entry, 0, profile.length)
     const x = width * m / profile.length
     const next = Math.min(100, profile.length - m)

@@ -2,9 +2,49 @@
 
 ## Comparer les images
 
-Ouvrir [le comparatif](./index.html) dans un navigateur. Les deux côtés du curseur affichent le même point de vue. Les boutons « Avant » et « Après » donnent accès à l’image entière, puis ramènent le curseur au centre. Les images WebP sont locales, en 1 280 × 720, sans interface et sans recadrage. Elles restent hors du cache de l’application.
+Ouvrir [le comparatif](./index.html) dans un navigateur. Les deux côtés du curseur affichent le même point de vue. Les boutons « Avant » et « Après » donnent accès à l’image entière, puis ramènent le curseur au centre. Les images WebP sont locales, en 1 280 × 720, sans recadrage. Elles restent hors du cache de l’application.
 
-La sélection couvre le phare, le village, les spectateurs, les animaux, un peloton de 12 bots, la côte au couchant, la nuit, la pluie, le lac, les sous-bois, les sommets, la neige, les quatre détours et le Ventoux. Sur les 46 paires, 38 sont en qualité élevée et 8 en qualité moyenne. La scène « Pluie » se situe après la tombée de la nuit.
+Les 12 premières paires comparent l’habillage de course et la végétation, avec le tableau de bord. Pour permettre la comparaison, les compteurs sont figés, la caméra, le parcours et la météo sont identiques. Les 46 paires d’origine documentent la refonte du paysage sans interface, dont 38 en qualité élevée et 8 en qualité moyenne. La scène « Pluie » se situe après la tombée de la nuit.
+
+## En course
+
+| Repère | Ce que l’on voit |
+| --- | --- |
+| [Départ](./index.html#course-depart) et [arrivée](./index.html#course-ligne) | Sur les boucles, le damier reste au kilomètre zéro. Le portique de sortie du sas est placé 19 m plus loin pour rester visible au lancement. Les panneaux portent le logo COL. et deux marques imaginées pour le jeu, Silex et Véla. |
+| [Entrée](./index.html#course-lavandes) et [sortie des pavés](./index.html#course-sortie) | Les portiques jaunes signalent les pavés. Les arches turquoise annoncent la [terre blanche](./index.html#course-pinede). Les repères suivent les détours sélectionnés. |
+| [Montée](./index.html#course-bois) et [peloton](./index.html#course-foret) | Les portiques rouges marquent les côtes soutenues. La Forêt des Lacs compte quatre côtes et le Col des Aiguilles une longue ascension. Les noms des côtes fictives sont propres au jeu. |
+| [Mont Ventoux](./index.html#course-pinede-v) | Quatre profils successifs mènent à Saint-Estève, au Chalet Reynard, au col des Tempêtes puis à [l’arrivée au sommet](./index.html#course-ventoux). Chaque passage intermédiaire partage une seule arche entre les deux tronçons. |
+| [Côte](./index.html#course-arbustes), [forêt](./index.html#course-erables) et [alpages](./index.html#course-sapins) | Pins à branches fourchues, érables aux couronnes décalées, sapins étagés et jeunes pousses sur les buissons. Le détail des extrémités disparaît avec la distance. |
+
+### Lire la pente
+
+À 90 m de l’entrée, la carte surligne le tronçon. Le panneau de droite annonce sa longueur restante, sa pente moyenne et la pente des 100 prochains mètres, limitée à la portion restante en fin de secteur. Avant l’arche, « Début » désigne les 100 premiers mètres. La grande valeur sous la carte indique toujours la pente instantanée du vélo. Les quatre chiffres colorés sous la courbe sont les moyennes par quart de distance.
+
+Le panneau sur l’accotement présente la longueur, le profil et la pente maximale sur une fenêtre de 100 m, évaluée tous les 5 m. Le profil provient du tracé de la simulation. Les limites des côtes fictives suivent les changements de signe de la pente, avec au moins 300 m, 18 m de dénivelé et 2 % de pente moyenne.
+
+Ces captures utilisent les données d’une sortie en mode démo à 220 W, y compris le temps et la météo simulés.
+
+[Panneau d’approche](./demo/approche.webp) · [Côte du Belvédère](./demo/bois.webp) · [Pavés de nuit](./demo/lavandes.webp) · [Montée du Ventoux](./demo/pinede-v.webp)
+
+### Coût du décor de course
+
+Les impressions des arches, les drapeaux, les barrières et le profil du panneau partagent une texture par parcours, au maximum 1 024 × 2 048. La nuit, le matériau simule le retour de lumière des encres dans l’axe du vélo. Le tracé du profil et les pentes cumulées sont calculés une fois par secteur. Seuls le curseur, la distance et les indications de pente évoluent dans le panneau.
+
+Sur les douze paires d’images, le décor ajoute de zéro à trois appels de rendu par vue. Le nombre de triangles diminue dans onze vues. Au sommet du Ventoux, l’ajout du public et de l’arrivée le fait passer de 155 274 à 173 072. Dans la forêt à 8,83 km, il passe de 443 006 à 391 586, avec 56 appels dans les deux cas. Ces compteurs décrivent les images fixes en qualité élevée.
+
+Les [mesures en roulant](./mesures-course.json) comparent la révision `180676c`, qui contient déjà les premières arches, à la version avec la nouvelle végétation, les panneaux de profil et la préparation des arbres au départ. Chaque passage comprend 180 images avec 12 bots, en 1 280 × 720 sur le GPU intégré AMD Radeon Graphics, pilote RADV Renoir sous Chrome. Les six passages communs gardent la même position initiale, la même heure et la même résolution de rendu.
+
+| Passage | i/s moy. | Minimum | 1 % bas | ms/image avant → après | Appels GL moy. | Triangles moy. |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Départ · moyenne | 60,0 | 59,5 | 59,5 | 16,67 → 16,67 | 85,9 | 338 888 |
+| Forêt · moyenne | 59,0 | 30,0 | 30,0 | 16,67 → 16,94 | 40,0 | 261 745 |
+| Lavandes · moyenne | 58,1 | 29,9 | 30,0 | 16,67 → 17,22 | 64,1 | 298 776 |
+| Pinède du Ventoux · moyenne | 57,4 | 29,9 | 29,9 | 16,76 → 17,41 | 63,8 | 493 516 |
+| Aiguilles · moyenne | 60,0 | 59,5 | 59,5 | 16,67 → 16,67 | 49,4 | 222 642 |
+| Corniche · élevée | 58,4 | 29,9 | 29,9 | 16,67 → 17,13 | 88,5 | 390 751 |
+| Arrivée du Ventoux · moyenne | 59,3 | 30,0 | 30,0 | — → 16,85 | 62,8 | 285 790 |
+
+Le plus grand écart moyen entre images atteint +3,9 %. La synchronisation à 60 Hz limite cette comparaison. Le temps GPU varie davantage entre les séries. Aux Lavandes, sa médiane passe de 5,42 à 8,85 ms sur cette série, contre 4,77 et 5,13 ms lors de deux passages intermédiaires plus longs. Le worker avait préparé la transition à 3 113 m, franchie en 16,7 ms. Dans la forêt du Ventoux, une mise à jour des tuiles à 8 842 m a coïncidé avec une image de 33,4 ms. Les résultats restent propres à cette machine et à ces séquences courtes.
 
 ## Où voir les nouveautés
 
@@ -147,6 +187,10 @@ npm run build
 VELOSIM_PREVIEW_PORT=5298 VELOSIM_GPU=vulkan npm run test:browser
 node tools/benchmarkPeloton.js
 
+WIDTH=1280 HEIGHT=720 FRAMES=180 npm run benchmark -- \
+  0,medium,12,0,0 1,medium,12,110,2500 3,medium,12,0,3090 \
+  4,medium,12,0,8830 2,medium,12,0,1345 0,high,12,0,42 4,medium,12,0,21244
+
 WIDTH=1280 HEIGHT=720 FRAMES=360 npm run benchmark -- \
   0,medium,12,0,42 1,medium,12,110,1150 2,medium,12,0,1345 \
   0,medium,12,0,356 3,medium,12,0,3420 4,medium,12,0,19000 \
@@ -163,6 +207,11 @@ SYNC=1 WIDTH=1280 HEIGHT=720 FRAMES=240 npm run benchmark -- \
 node tools/captures.js .local/captures high
 node tools/captures.js .local/captures-medium medium \
   corniche peloton foret aiguilles neige lavandes bles ventoux
+HUD=compare node tools/captures.js .local/course-fixe high \
+  course-depart course-ligne course-arbustes course-lavandes course-sortie course-pinede \
+  course-bois course-foret course-erables course-sapins course-pinede-v course-ventoux
+HUD=1 node tools/captures.js .local/course-demo high \
+  course-approche course-bois course-lavandes course-pinede-v
 ```
 
-Chaque argument du benchmark regroupe le parcours, la qualité, le nombre de bots, les secondes au départ et la position en mètres. Les parcours 0 à 4 désignent la Corniche, la forêt, le col, la Corniche avec les quatre détours et le Ventoux. Les captures sont des PNG bruts du canevas WebGL. Chaque ligne de sortie contient la pose, le champ de vision, le parcours et la météo pour vérifier les comparaisons. Les images du comparatif sont encodées en WebP avec Sharp, qualité 91, sous-échantillonnage optimisé.
+Chaque argument du benchmark regroupe le parcours, la qualité, le nombre de bots, les secondes au départ et la position en mètres. Les parcours 0 à 4 désignent la Corniche, la forêt, le col, la Corniche avec les quatre détours et le Ventoux. Les captures sont des PNG du canevas WebGL ou de la page entière en mode HUD. Chaque ligne de sortie contient la pose, le champ de vision, le parcours et la météo pour vérifier les comparaisons. Les images sont encodées en WebP avec Sharp, qualité 89 à 91.

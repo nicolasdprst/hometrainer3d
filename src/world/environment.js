@@ -80,10 +80,12 @@ function prepare({ scene, animations }, path, uniforms, range) {
   for (let i = 0; i < color.count; i++) {
     const t = position.getY(i)
     // Occlusion des fondations, gradation plus chaude en tête des houppiers.
-    const k = plants ? .59 + .64 * t : .69 + .31 * Math.min(1, t * 5)
+    const leaf = plants && surface.getX(i) !== 3
+    const side = leaf ? Math.sin(17*position.getX(i) + 8*t + 13*position.getZ(i)) : 0
+    const k = plants ? .54 + .79*t + .105*side : .69 + .31 * Math.min(1, t * 5)
     color.setXYZ(i, k * color.getX(i) * (plants ? .9 + .24*t : 1),
       k * color.getY(i), k * color.getZ(i) * (plants ? 1.15 - .24*t : 1))
-    if (plants && surface.getX(i) !== 3) surface.setX(i, 4 + Math.round(193 * t * t))
+    if (leaf) surface.setX(i, 4 + Math.round(193 * t * t))
   }
   return { geometry, material }
 }
@@ -96,7 +98,9 @@ function instantiate(batch, geometry, material) {
   const tint = new Color()
   const width = batch.id === 'crops_pack/Wheat_4' ? 2.8 : 1
   batch.items.forEach(({ position, yaw, height, spread = width }, i) => {
-    transform.makeRotationY(yaw).scale(scale.set(height * spread, height, height * spread))
+    const grove = batch.id.startsWith('nature_pack/')
+    const shape = grove ? .13*Math.sin(position[0]*2.59 + position[2]) : 0
+    transform.makeRotationY(yaw).scale(scale.set(height * spread*(1+shape), height, height * spread*(1-shape)))
     if (batch.id.startsWith('nature_pack/') || batch.id.startsWith('crops_pack/')) {
       const hue = Math.sin(position[0] * 5 + position[2])
       mesh.setColorAt(i, tint.setRGB(1 + .19*hue, 1 + .075*hue, .98 - .14*hue))

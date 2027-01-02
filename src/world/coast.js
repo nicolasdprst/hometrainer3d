@@ -5,7 +5,7 @@ import { crossSection, inlandSector } from './inland.js'
 import { lerp, point, tint } from './geometry.js'
 import { chevron, parapet, rail, reflector } from './road.js'
 import { biome, pennants, terrace, promenade } from './biome.js'
-import { farmPlot, plantRiviera, surface } from './riviera.js'
+import { farmPlot, hillside, plantRiviera, surface } from './riviera.js'
 import { keepClear } from './crowd.js'
 import { boulder, clump, cypress, grasses, pick, shrub, stonePine } from './vegetation.js'
 import { belvedere, house, lampPost, lighthouse, palmTree, pier, romanArch, sailboat, watchtower } from './architecture.js'
@@ -43,7 +43,7 @@ function edge(route, s) {
     point(p, 97, 11 + 29 * cliff + Math.sin(phase * 31) * 9.1 + ridge),
     point(p, 179, 28 + Math.sin(phase * 47) * 12),
   ]
-  return { left, right, cliff }
+  return { left, right: hillside(route,s,p,1,right), cliff }
 }
 
 export function coastBanks(route, branch, s) {
@@ -59,7 +59,8 @@ export function coastShore(route, s) {
 }
 
 export function coastGround(route, s, side, w) {
-  const points = edge(route, s)[side < 0 ? 'left' : 'right']
+  const branch = route.branchAt?.(s)
+  const points = branch ? crossSection(route,branch,edge,s,side) : edge(route, s)[side < 0 ? 'left' : 'right']
   const p = route.at(s)
   const lateral = v => Math.abs((v[2] - p.z) * p.dx - (v[0] - p.x) * p.dz)
   let i = 0

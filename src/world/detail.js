@@ -137,6 +137,10 @@ export const surface = {
       float falloff = 1. - smoothstep(21.,100.,vViewPosition.z);
       float strata = sin(vWorld.y*1.35 + field*3.);
       tone *= 1. + (field*.22 + .078*strata*(rock+soil*slope))*falloff;
+      // Éclaircies dans le feuillage, à partir de la lecture déjà faite
+      // pour les grandes masses. La silhouette reste celle du maillage.
+      float glade = (pigment.g-.59)*.35 + (pigment.b-.21)*.11;
+      tone *= 1. + leafMask*falloff*glade*vec3(1.34,.93,.58);
       if (soil > .5) {
         float dry = smoothstep(.44,.62,pigment.r*.73+.27*pigment.g);
         float fibre = pigment.g-.42 + .33*(pigment.b-.5);

@@ -1,6 +1,7 @@
 import { zoneIndex, ZONES } from '../sessions/analytics.js'
 import { clamp } from '../math.js'
 import { gap } from '../simulation/peloton.js'
+import { segmentAt } from '../simulation/segments.js'
 import { powerTargetStatus, stepTargetWatts, workoutProfileSvg, workoutProgress } from '../simulation/workouts.js'
 import { icon } from './icons.js'
 import { duration, escape, number, rangeFill, setText, slope } from './format.js'
@@ -176,7 +177,8 @@ export class Hud {
     setText(fields.heartRate, number(metrics.heartRate))
     fields.heartRate.parentElement.hidden = metrics.heartRate == null
     setText(fields.cadence, number(metrics.cadence))
-    const active = this.updateSegment(rider)
+    const section = segmentAt(route, rider.distance, 90)
+    const active = this.updateSegment(rider, section)
     setText(fields.distance, number(rider.distance / 1000, 2))
     setText(fields.gain, number(gain))
     setText(fields.slope, slope(rider.road.grade, active ? 2 : 1))
@@ -185,7 +187,8 @@ export class Hud {
       : Math.floor(100 * rider.distance / route.length) + ' %')
     if (route.landmarks) {
       const mark = route.landmarks.findLast(m => rider.distance >= m.distanceM)
-      setText(fields.mapTitle, mark.name + ' · ' + number(rider.road.altitude) + ' m')
+      const place = mark.name.replace('Virage de ', '')
+      setText(fields.mapTitle, place + ' · ' + number(rider.road.altitude) + ' m')
     }
     fields.draft.parentElement.hidden = rider.draft < 0.035
     if (rider.draft >= 0.035) {
@@ -193,7 +196,7 @@ export class Hud {
       setText(fields.draft, `+${number(gainKmh, 1)} km/h`)
     }
     this.updateWheelGuide(this.ride)
-    this.updatePosition(rider)
+    this.updatePosition(rider, section)
     this.updateLeaderboard(rider)
   }
 
